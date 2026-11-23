@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>填空题作业 JSON 生成器 — AI 教学平台</title>
+<link rel="icon" href="data:,">
+<script src="./pdfjs/pdf.min.js"></script>
+<script src="./fbg_parser.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; background: #f3f4f6; color: #1f2937; font-size: 14px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 16px 16px 80px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: #6b7280; font-size: 13px; margin-bottom: 16px; line-height: 1.6; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 15px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .step-no { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: #4f46e5; color: #fff; align-items: center; justify-content: center; font-size: 12px; flex: none; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  label.fld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #6b7280; }
+  input[type="text"], input[type="number"], input[type="date"], select, textarea {
+    border: 1px solid #d1d5db; border-radius: 6px; padding: 6px 8px; font-size: 13px; font-family: inherit; background: #fff;
+  }
+  input[type="text"]:focus, textarea:focus, select:focus { outline: 2px solid #c7d2fe; border-color: #6366f1; }
+  textarea { resize: vertical; line-height: 1.5; }
+  .mono { font-family: Consolas, "Courier New", monospace; }
+  .btn { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 7px 14px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .btn:hover { background: #f9fafb; }
+  .btn.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+  .btn.primary:hover { background: #4338ca; }
+  .btn.small { padding: 3px 8px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .stats b { font-size: 16px; }
+  .stat-ok b { color: #059669; } .stat-warn b { color: #d97706; } .stat-err b { color: #dc2626; } .stat-dup b { color: #7c3aed; }
+  .badge { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; flex: none; }
+  .badge.ok { background: #d1fae5; color: #065f46; }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+  .badge.err { background: #fee2e2; color: #991b1b; }
+  .badge.dup { background: #ede9fe; color: #5b21b6; }
+  .qcard { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+  .qcard.err { border-left: 4px solid #dc2626; }
+  .qcard.warn { border-left: 4px solid #d97706; }
+  .qcard.dup { border-left: 4px solid #7c3aed; }
+  .qhead { display: flex; gap: 10px; align-items: center; padding: 10px 12px; cursor: pointer; user-select: none; }
+  .qhead:hover { background: #f9fafb; }
+  .qhead .seq { color: #9ca3af; font-size: 12px; flex: none; width: 64px; }
+  .qhead input[type="text"] { flex: 1; min-width: 120px; }
+  .qfolder { width: 64px !important; flex: none !important; text-align: center; }
+  .qbody { border-top: 1px solid #f3f4f6; padding: 12px; display: none; }
+  .qbody.open { display: block; }
+  .issues { margin: 0 0 10px; }
+  .issues li { list-style: none; font-size: 12px; padding: 4px 8px; border-radius: 5px; margin-bottom: 4px; line-height: 1.5; }
+  .issues li.warn { background: #fef3c7; color: #92400e; }
+  .issues li.err { background: #fee2e2; color: #991b1b; }
+  .blanks { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; background: #fafafa; margin-top: 8px; }
+  .blank-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .blank-row .mk { font-weight: 700; width: 34px; text-align: center; flex: none; }
+  .fb-meta { font-size: 11px; color: #6b7280; margin-top: 6px; line-height: 1.6; }
+  .sect { font-weight: 600; font-size: 13px; margin: 12px 0 6px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal-mask.show { display: flex; }
+  .modal { background: #fff; border-radius: 12px; width: min(860px, 94vw); max-height: 88vh; display: flex; flex-direction: column; padding: 18px; }
+  .modal h3 { font-size: 16px; margin-bottom: 10px; }
+  .modal pre { background: #0d1117; color: #d4d4d4; padding: 12px; border-radius: 8px; font-size: 12px; overflow: auto; flex: 1; font-family: Consolas, monospace; line-height: 1.5; white-space: pre; }
+  .modal .mfoot { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 9px 18px; border-radius: 8px; font-size: 13px; display: none; z-index: 99; max-width: 80vw; }
+  .progress-line { font-size: 12px; color: #6b7280; margin-top: 6px; }
+  .hint { font-size: 12px; color: #9ca3af; line-height: 1.6; }
+  .toggle-label { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📋 填空题作业 JSON 生成器</h1>
+  <div class="sub">
+    从「试题卷 PDF + 答案卷 PDF」自动解析填空题，人工校对后生成平台可批量导入的作业包（格式：<code>aitp-assignments v1</code>，与「作业管理 → 导出作业」一致）。<br>
+    解析完全在浏览器本地完成，PDF 不会上传。生成结果请到平台「作业管理 → 📥 导入作业」上传 zip；导入后为草稿，请再设置班级并发布。
+  </div>
+
+  <div class="card">
+    <h2><span class="step-no">1</span>选择 PDF 文件</h2>
+    <div class="row">
+      <label class="fld">题目卷（如 2024级Python正考题汇总.pdf）<input type="file" id="f-questions" accept=".pdf"></label>
+      <label class="fld">答案卷（如 …汇总答案.pdf）<input type="file" id="f-answers" accept=".pdf"></label>
+      <label class="fld">程序文件夹（可选，如 docs/python：<文件夹号>/<文件名.py>）<input type="file" id="f-pydir" webkitdirectory multiple></label>
+      <button class="btn primary" id="btn-parse" disabled>开始解析</button>
+    </div>
+    <div class="progress-line" id="parse-status">等待选择文件…</div>
+    <div class="hint" style="margin-top:6px;">
+      上传程序文件夹后，题目将优先使用文件夹里的<b>原始 .py 文件</b>作为模板（自带正确缩进与 ①②③ 标记，学生替换后即可运行）；
+      未上传时按 PDF 坐标重建缩进兜底。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-no">2</span>全局设置</h2>
+    <div class="row">
+      <label class="fld" style="flex:1;min-width:280px;">标题模板（可用 {folder} {knowledge} {seq} {section}）
+        <div class="row" style="flex-wrap:nowrap;">
+          <input type="text" id="g-titlePattern" style="flex:1" value="Python填空 {knowledge}（文件夹{folder}）">
+          <button class="btn small" id="btn-retitles" title="对未手动改过标题的题目按模板重算">重算标题</button>
+        </div>
+      </label>
+      <label class="fld">3空题分值（①,②,③）<input type="text" id="g-score3" value="3,3,4" style="width:110px;"></label>
+      <label class="fld">4空题分值（①,②,③,④）<input type="text" id="g-score4" value="2.5,2.5,2.5,2.5" style="width:170px;"></label>
+      <label class="fld">优秀线模式
+        <select id="g-exc-mode" style="width:110px;">
+          <option value="percent">百分比%</option>
+          <option value="score">指定分数</option>
+        </select>
+      </label>
+      <label class="fld">优秀线值<input type="number" id="g-exc-val" value="80" min="0" max="1000" step="0.5" style="width:90px;" title="百分比模式=80 表示满分的 80%；指定分数模式=9 表示 9 分及以上为优秀"></label>
+      <label class="fld">截止日期（可空）<input type="date" id="g-due" style="width:160px;"></label>
+      <label class="fld">模板文件名兜底<input type="text" id="g-tplname" value="template.py" style="width:130px;"></label>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <label class="toggle-label"><input type="checkbox" id="g-fixkw" checked> 修复代码关键词空格（foriinrange → for i in range）</label>
+      <label class="toggle-label"><input type="checkbox" id="g-onlyready" checked> 导出时仅包含就绪题目</label>
+      <span style="flex:1"></span>
+      <button class="btn small" id="btn-save-progress">⬇ 保存校对进度</button>
+      <button class="btn small" id="btn-load-progress">⬆ 载入校对进度</button>
+      <button class="btn small" id="btn-clear-cache">🗑 清空本地缓存</button>
+    </div>
+    <div class="hint" style="margin-top:8px;">
+      校对进度会自动保存在本浏览器（localStorage），刷新页面不丢失；也可导出为文件换机继续。<br>
+      <b style="color:#b45309;">⚠ 进度文件（校对进度_*.json）仅供生成器「载入进度」续用，不能上传到平台导入作业。</b>
+    </div>
+  </div>
+
+  <div class="card" id="stats-card" style="display:none;">
+    <h2><span class="step-no">3</span>校对题目 <span class="hint" style="font-weight:400;">（点击卡片展开，逐题核对文件夹号 / 题面 / 模板代码 / 每空答案与分值）</span></h2>
+    <div class="stats" id="stats" style="margin-bottom:12px;"></div>
+    <div class="toolbar">
+      <select id="filter">
+        <option value="all">全部题目</option>
+        <option value="err">只看有错误</option>
+        <option value="warn">只看有警告</option>
+        <option value="dup">只看重号</option>
+        <option value="ok">只看就绪</option>
+      </select>
+      <input type="text" id="search" placeholder="搜索文件夹号 / 标题…" style="width:200px;">
+      <button class="btn small" id="btn-select-ready">勾选全部就绪</button>
+      <button class="btn small" id="btn-select-all">全选</button>
+      <button class="btn small" id="btn-select-none">全不选</button>
+      <span style="flex:1"></span>
+      <button class="btn primary" id="btn-generate">生成 JSON 与 ZIP ⚙</button>
+    </div>
+    <div id="qlist"></div>
+  </div>
+
+  <div class="card" id="unmatched-card" style="display:none;">
+    <h2><span class="step-no">4</span>答案表中未用到的行</h2>
+    <div class="hint" id="unmatched-list"></div>
+  </div>
+
+  <div class="modal-mask" id="out-mask">
+    <div class="modal">
+      <h3>生成结果 <span id="out-summary" class="hint" style="font-weight:400;"></span></h3>
+      <div id="out-warn" style="margin-bottom:8px;"></div>
+      <pre id="out-json"></pre>
+      <div class="mfoot">
+        <button class="btn primary" id="btn-copy-json">复制 JSON</button>
+        <button class="btn" id="btn-dl-json">下载 manifest.json</button>
+        <button class="btn primary" id="btn-dl-zip">⬇ 下载导入包 ZIP（上传平台用）</button>
+        <button class="btn" id="btn-close-modal">关闭</button>
+      </div>
+      <div class="hint" style="margin-top:8px;">
+        <b>导入平台三步：</b>① 点上面「下载导入包 ZIP」→ ② 打开平台「作业管理」→ 点「📥 导入作业」→ ③ 选择该 ZIP 上传（导入为草稿，再设置班级并发布）。<br>
+        <b style="color:#b45309;">注意：「保存校对进度」下载的 校对进度_*.json 是生成器续用文件，不是导入包，上传平台会报「zip 内缺少 manifest.json」。</b>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<input type="file" id="f-progress" accept=".json" style="display:none;">
+<script>
+'use strict';
+(function () {
+  const $ = (s, el) => (el || document).querySelector(s);
+  const MARKERS = FBG.MARKERS;
+  const LS_KEY = 'fbg_progress_v2'; // v2：题面不再包含程序代码（旧缓存不恢复）
+
+  const state = {
+    questions: null,   // 解析+匹配后的可编辑题目数组
+    answerRows: null,
+    unmatchedRows: [],
+    pyEntries: null,   // 上传的程序文件 [{relPath, name, text, markerCount}]
+    pyIndex: null,     // FBG.buildPyIndex 结果
+    openSet: new Set(), // 展开的题目下标
+    lastManifest: null,
+  };
+
+  function toast(msg, ms) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(t._h);
+    t._h = setTimeout(() => { t.style.display = 'none'; }, ms || 2600);
+  }
+
+  // ── 全局设置 ──
+  function readGlobal() {
+    function parseScores(s) {
+      return String(s || '').split(/[,，]/).map(x => parseFloat(x.trim()))
+        .filter(x => !isNaN(x) && x > 0);
+    }
+    return {
+      titlePattern: $('#g-titlePattern').value.trim() || 'Python填空 {knowledge}（文件夹{folder}）',
+      score3: parseScores($('#g-score3').value),
+      score4: parseScores($('#g-score4').value),
+      excellentMode: $('#g-exc-mode').value === 'score' ? 'score' : 'percent',
+      excellentThreshold: Math.min(1000, Math.max(0, parseFloat($('#g-exc-val').value) || 0)),
+      dueDate: $('#g-due').value || '',
+      tplNameFallback: $('#g-tplname').value.trim() || 'template.py',
+      fixKeywords: $('#g-fixkw').checked,
+      onlyReady: $('#g-onlyready').checked,
+    };
+  }
+
+  /** 空数 → 分值列表：3 空 3/3/4、4 空 2.5×4（总分 10）；其它空数按总分 10 均分。 */
+  function scoreScheme(n, g) {
+    const list = n === 3 ? g.score3 : n === 4 ? g.score4 : null;
+    if (list && list.length === n) return list;
+    const even = Math.round(10 / n * 100) / 100;
+    return Array(n).fill(even);
+  }
+
+  /** 第 bi 空的最终分值：题目内覆盖 > 分值方案。 */
+  function blankScore(q, bi, g) {
+    const b = q.blanks[bi];
+    if (b && parseFloat(b.score) > 0) return parseFloat(b.score);
+    const scheme = scoreScheme(q.blanks.length, g);
+    return scheme[bi] != null ? scheme[bi] : 3;
+  }
+
+  function autoTitle(q, g) {
+    return (g.titlePattern)
+      .replace(/\{folder\}/g, q.folder || ('第' + q.seq + '题'))
+      .replace(/\{knowledge\}/g, (q.answers && q.answers.knowledge) || '综合')
+      .replace(/\{section\}/g, q.section || '')
+      .replace(/\{seq\}/g, String(q.seq))
+      .replace(/\s+/g, ' ').trim().slice(0, 120);
+  }
+
+  // ── 解析 ──
+  let parsedQ = null, parsedA = null;
+
+  async function loadPdfPages(file, onProgress) {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      pages.push({ pageNum: i, items: tc.items });
+      if (onProgress && (i % 5 === 0 || i === pdf.numPages)) onProgress(i, pdf.numPages);
+      // 让出主线程刷新进度
+      if (i % 8 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+    return pages;
+  }
+
+  function rebuild() {
+    if (!parsedQ) return;
+    const g = readGlobal();
+    state.questions = parsedQ.questions.map(q => {
+      const st = {
+        seq: q.seq, section: q.section, page: q.page,
+        folder: q.folder || '', folderCandidates: q.folderCandidates,
+        progFile: q.progFile, inlineAnswers: q.inlineAnswers,
+        markerCount: q.markerCount,
+        title: '', titleEdited: false,
+        description: q.description,
+        tplName: q.progFile || g.tplNameFallback,
+        tplCode: (g.fixKeywords ? FBG.fixKeywordSpaces(FBG.reindentCode(q.codeLines, q.codeX0))
+                                : FBG.reindentCode(q.codeLines, q.codeX0)),
+        tplSource: 'pdf', tplEdited: false, pyHow: '',
+        include: true, _open: false,
+      };
+      return st;
+    });
+    if (parsedA) matchAnswers();
+    // 标题在答案匹配后生成，模板中的 {knowledge} 才有值
+    state.questions.forEach(q => { q.title = autoTitle(q, g); });
+    renderAll();
+  }
+
+  /** 依据上传的程序文件夹，为每题匹配原始 .py 文件作为模板。 */
+  async function applyPyFiles() {
+    if (!state.questions || !state.pyIndex) return 0;
+    let matched = 0, skippedEdited = 0;
+    for (const q of state.questions) {
+      const pick = FBG.pickPyFile(state.pyIndex, {
+        folder: q.folder, progFile: q.progFile, markerCount: countMarkers(q.tplCode),
+      });
+      if (!pick) { q.tplSource = q.tplSource === 'file' ? 'pdf' : q.tplSource; q.pyHow = ''; continue; }
+      q.pyHow = pick.how;
+      if (q.tplEdited) { skippedEdited++; continue; } // 手动改过模板的题不动
+      const raw = await pick.entry.file.text();
+      q.tplCode = String(raw).replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
+      q.tplName = pick.entry.name;
+      q.tplSource = 'file';
+      matched++;
+    }
+    return { matched, skippedEdited };
+  }
+
+  function matchAnswers() {
+    if (!state.questions || !parsedA) return;
+    const m = FBG.matchQuestions(
+      state.questions.map(q => ({
+        seq: q.seq, section: q.section, page: q.page,
+        folder: q.folder || null, folderCandidates: q.folderCandidates,
+        progFile: q.progFile, inlineAnswers: q.inlineAnswers,
+        markerCount: countMarkers(q.tplCode),
+        codeLines: q.tplCode.split('\n'),
+        description: q.description,
+      })),
+      state.answerRows
+    );
+    // 合并回编辑态（保留已编辑内容，仅更新匹配信息）
+    m.questions.forEach((mq, i) => {
+      const q = state.questions[i];
+      q.answers = mq.answers;
+      q.rowIndex = mq.rowIndex;
+      q.rowOptions = mq.rowOptions;
+      q.isDupFolder = mq.isDupFolder;
+      q.parseIssues = mq.issues;
+      q.blanks = mq.blanks;
+    });
+    state.unmatchedRows = m.unmatchedRows;
+  }
+
+  function countMarkers(code) {
+    const hits = code.match(/[①②③④⑤⑥⑦⑧⑨⑩]/g);
+    return hits ? hits.length : 0;
+  }
+
+  // ── 实时校验 ──
+  function liveIssues(q) {
+    const g = readGlobal();
+    const out = [];
+    if (!q.title.trim()) out.push({ level: 'err', msg: '标题为空' });
+    else if (q.title.trim().length > 120) out.push({ level: 'err', msg: '标题超过 120 字（平台限制），当前 ' + q.title.trim().length });
+    if (!q.folder) out.push({ level: 'warn', msg: '文件夹号为空（无法自动匹配答案，可手动填写后点「按文件夹号重新匹配」）' });
+    const mk = countMarkers(q.tplCode);
+    if (mk === 0) out.push({ level: 'err', msg: '模板代码中没有任何 ①-⑩ 填空标记' });
+    if (mk > 10) out.push({ level: 'err', msg: '模板含 ' + mk + ' 个标记，平台自动批改仅支持 ①-⑩（10 空）' });
+    if (mk !== q.blanks.length) out.push({ level: 'warn', msg: '模板标记数（' + mk + '）与填空配置数（' + q.blanks.length + '）不一致，可点「按模板同步空数」或增删填空行' });
+    if (q.blanks.length === 0) out.push({ level: 'err', msg: '未配置任何填空答案（发布后无法自动批改）' });
+    q.blanks.forEach((b, i) => {
+      if (!String(b.answer || '').trim() && !(b.alts || []).filter(Boolean).length) {
+        out.push({ level: 'err', msg: '第 ' + MARKERS[i] + ' 空无参考答案（发布后该空不计分）' });
+      }
+    });
+    return out;
+  }
+
+  function badgeOf(q) {
+    const li = liveIssues(q);
+    const hasErr = li.some(i => i.level === 'err');
+    const hasWarn = li.some(i => i.level === 'warn');
+    if (hasErr) return { cls: 'err', txt: '❌ 待修正' };
+    if (q.isDupFolder) return { cls: 'dup', txt: '🔁 重号待核对' };
+    if (hasWarn) return { cls: 'warn', txt: '⚠ 建议核对' };
+    return { cls: 'ok', txt: '✅ 就绪' };
+  }
+
+  // ── 渲染 ──
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function renderAll() {
+    renderStats();
+    renderQList();
+    renderUnmatched();
+    $('#stats-card').style.display = state.questions ? '' : 'none';
+  }
+
+  function renderStats() {
+    if (!state.questions) return;
+    let ok = 0, warn = 0, err = 0, dup = 0, inc = 0;
+    state.questions.forEach(q => {
+      const b = badgeOf(q);
+      if (b.cls === 'err') err++;
+      else if (q.isDupFolder) dup++;
+      else if (b.cls === 'warn') warn++;
+      else ok++;
+      if (q.include) inc++;
+    });
+    $('#stats').innerHTML =
+      '<span>题目 <b>' + state.questions.length + '</b></span>' +
+      '<span>答案行 <b>' + (state.answerRows ? state.answerRows.length : 0) + '</b></span>' +
+      '<span class="stat-ok">✅ 就绪 <b>' + ok + '</b></span>' +
+      '<span class="stat-warn">⚠ 核对 <b>' + warn + '</b></span>' +
+      '<span class="stat-err">❌ 错误 <b>' + err + '</b></span>' +
+      '<span class="stat-dup">🔁 重号 <b>' + dup + '</b></span>' +
+      '<span>已勾选 <b>' + inc + '</b></span>';
+  }
+
+  function currentFilter() {
+    return { mode: $('#filter').value, kw: $('#search').value.trim().toLowerCase() };
+  }
+
+  function renderQList() {
+    if (!state.questions) return;
+    const f = currentFilter();
+    const g = readGlobal();
+    const html = [];
+    state.questions.forEach((q, i) => {
+      const badge = badgeOf(q);
+      const li = liveIssues(q);
+      if (f.mode === 'err' && badge.cls !== 'err') return;
+      if (f.mode === 'warn' && badge.cls === 'ok') return;
+      if (f.mode === 'ok' && badge.cls !== 'ok') return;
+      if (f.mode === 'dup' && !q.isDupFolder) return;
+      if (f.kw && !((q.folder || '').includes(f.kw) || q.title.toLowerCase().includes(f.kw))) return;
+      const open = state.openSet.has(i);
+      const sum = q.blanks.reduce((s, b, bi) => s + blankScore(q, bi, g), 0);
+      let rowsel = '';
+      if (q.rowOptions && q.rowOptions.length > 1) {
+        const opts = q.rowOptions.map((ro, k) =>
+          '<option value="' + ro.index + '"' + (ro.index === q.rowIndex ? ' selected' : '') + '>第' + (k + 1) + '行（答案页 ' + ro.row.page + '）</option>').join('');
+        rowsel = '<div style="margin-bottom:8px;display:flex;gap:8px;align-items:center;background:#ede9fe;border-radius:6px;padding:8px;">' +
+          '<span style="font-size:12px;color:#5b21b6;font-weight:600;">🔁 重号文件夹 ' + esc(q.folder) + '：选择本题使用的答案行</span>' +
+          '<select data-f="rowIndex" data-i="' + i + '">' + opts + '</select></div>';
+      }
+      const issueHtml = (q.parseIssues || []).concat(li).map(it =>
+        '<li class="' + (it.level === 'err' ? 'err' : 'warn') + '">' + esc(it.msg) + '</li>').join('');
+      const scheme = scoreScheme(q.blanks.length, g);
+      const blanksHtml = q.blanks.map((b, bi) =>
+        '<div class="blank-row">' +
+        '<span class="mk">' + (MARKERS[bi] || (bi + 1)) + '</span>' +
+        '<input type="text" data-f="blank-answer" data-i="' + i + '" data-b="' + bi + '" placeholder="参考答案" value="' + esc(b.answer) + '" style="flex:2;" class="mono">' +
+        '<input type="text" data-f="blank-alt" data-i="' + i + '" data-b="' + bi + '" placeholder="备选答案（逗号分隔）" value="' + esc((b.alts || []).join(',')) + '" style="flex:2;" class="mono">' +
+        '<input type="number" data-f="blank-score" data-i="' + i + '" data-b="' + bi + '" min="0" max="100" step="0.5" placeholder="' + scheme[bi] + '" title="留空使用分值方案（' + scheme[bi] + ' 分）" value="' + (parseFloat(b.score) > 0 ? b.score : '') + '" style="width:64px;flex:none;text-align:center;">' +
+        '<button class="btn small" data-act="del-blank" data-i="' + i + '" data-b="' + bi + '" title="删除此空" style="color:#ef4444;flex:none;">✕</button>' +
+        '</div>').join('') +
+        '<button class="btn small" data-act="add-blank" data-i="' + i + '">+ 添加填空</button>';
+      html.push(
+        '<div class="qcard ' + badge.cls + '" data-card="' + i + '">' +
+        '<div class="qhead" data-act="toggle" data-i="' + i + '">' +
+        '<input type="checkbox" data-f="include" data-i="' + i + '"' + (q.include ? ' checked' : '') + ' title="是否导出此题">' +
+        '<span class="badge ' + badge.cls + '" data-badge>' + badge.txt + '</span>' +
+        '<span class="seq">第' + q.seq + '题·页' + q.page + '</span>' +
+        '<input type="text" class="qfolder" data-f="folder" data-i="' + i + '" value="' + esc(q.folder) + '" placeholder="文件夹号" title="文件夹号">' +
+        '<input type="text" data-f="title" data-i="' + i + '" value="' + esc(q.title) + '">' +
+        '<span class="hint" style="flex:none;">' + q.blanks.length + '空·' + sum + '分</span>' +
+        '<span style="flex:none;color:#9ca3af;">' + (open ? '▾' : '▸') + '</span>' +
+        '</div>' +
+        '<div class="qbody' + (open ? ' open' : '') + '">' +
+        rowsel +
+        '<ul class="issues">' + (issueHtml || '<li class="warn">✓ 暂无提示</li>') + '</ul>' +
+        '<div class="sect">题面（学生可见；程序代码不放在这里，仅在下方模板文件中）</div>' +
+        '<textarea data-f="description" data-i="' + i + '" rows="4" style="width:100%;">' + esc(q.description) + '</textarea>' +
+        '<div class="sect">模板文件（学生下载填写后上传同名文件，自动批改依据）</div>' +
+        '<div class="row" style="margin-bottom:6px;">' +
+        '<input type="text" data-f="tplName" data-i="' + i + '" value="' + esc(q.tplName) + '" style="width:220px;" class="mono" placeholder="模板文件名（如 C2-6.py）">' +
+        '<button class="btn small" data-act="sync-blanks" data-i="' + i + '">按模板同步空数</button>' +
+        '<span class="hint">' + (q.tplSource === 'file'
+          ? '📁 模板来自上传的原始文件' + (q.pyHow === 'name' ? '（按题面文件名匹配）' : '（按文件夹匹配）')
+          : '📄 模板由 PDF 提取并重建缩进——上传程序文件夹可获得原始文件') + '</span>' +
+        '</div>' +
+        '<textarea data-f="tplCode" data-i="' + i + '" rows="7" style="width:100%;" class="mono" spellcheck="false">' + esc(q.tplCode) + '</textarea>' +
+        '<div class="blanks">' +
+        '<div style="font-weight:600;font-size:13px;margin-bottom:6px;">填空答案配置</div>' +
+        blanksHtml +
+        '<div class="fb-meta">备选答案：学生答案与参考答案或任一备选一致即得分；分值留空按分值方案自动取值（本题为 ' +
+        q.blanks.map((b, bi) => blankScore(q, bi, g)).join('/') + ' 分）。标准答案留空 → 该空不计分（平台规则）。</div>' +
+        '</div>' +
+        '</div></div>');
+    });
+    $('#qlist').innerHTML = html.join('') ||
+      '<div class="hint" style="padding:20px;text-align:center;">当前筛选条件下没有题目</div>';
+  }
+
+  function renderUnmatched() {
+    const c = $('#unmatched-card');
+    if (!state.unmatchedRows || !state.unmatchedRows.length) { c.style.display = 'none'; return; }
+    c.style.display = '';
+    $('#unmatched-list').innerHTML = state.unmatchedRows.map(r =>
+      '文件夹 ' + esc(r.folder) + '（答案页 ' + r.page + '）— ' + esc(r.knowledge || '（无知识点）')).join('；');
+  }
+
+  // ── 事件：列表区事件委托 ──
+  const qlist = $('#qlist');
+  qlist.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (!act) return;
+    const i = +act.dataset.i;
+    const q = state.questions[i];
+    if (act.dataset.act === 'toggle') {
+      if (e.target.tagName === 'INPUT' && e.target.dataset.f === 'include') return;
+      if (e.target.closest('input,select,textarea,button')) return;
+      if (state.openSet.has(i)) state.openSet.delete(i); else state.openSet.add(i);
+      renderQList();
+    } else if (act.dataset.act === 'sync-blanks') {
+      const mk = Math.min(10, countMarkers(q.tplCode));
+      const next = [];
+      for (let b = 0; b < mk; b++) {
+        next.push(q.blanks[b] || { answer: '', alts: [], score: 0 });
+      }
+      q.blanks = next;
+      renderQList(); renderStats(); saveLocal();
+      toast('已按模板标记同步为 ' + mk + ' 空');
+    } else if (act.dataset.act === 'add-blank') {
+      if (q.blanks.length >= 200) { toast('填空数量已达上限（200）'); return; }
+      q.blanks.push({ answer: '', alts: [], score: 0 });
+      renderQList(); renderStats(); saveLocalDebounced();
+    } else if (act.dataset.act === 'del-blank') {
+      q.blanks.splice(+act.dataset.b, 1);
+      renderQList(); renderStats(); saveLocalDebounced();
+    }
+  });
+
+  qlist.addEventListener('input', e => {
+    const el = e.target;
+    const f = el.dataset.f;
+    if (!f) return;
+    const i = +el.dataset.i;
+    const q = state.questions[i];
+    if (f === 'folder') {
+      q.folder = el.value.trim();
+      q.folderCandidates = q.folder ? [q.folder] : [];
+      debouncedRematch();
+    } else if (f === 'title') {
+      q.title = el.value; q.titleEdited = true;
+    } else if (f === 'description') { q.description = el.value; }
+    else if (f === 'tplName') { q.tplName = el.value; }
+    else if (f === 'tplCode') { q.tplCode = el.value; q.tplEdited = true; }
+    else if (f === 'blank-answer') { q.blanks[+el.dataset.b].answer = el.value; }
+    else if (f === 'blank-alt') {
+      q.blanks[+el.dataset.b].alts = el.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    } else if (f === 'blank-score') {
+      const v = parseFloat(el.value);
+      q.blanks[+el.dataset.b].score = (v > 0 ? v : 0);
+    }
+    updateCardBadge(i);
+    saveLocalDebounced();
+  });
+
+  qlist.addEventListener('change', e => {
+    const el = e.target;
+    const f = el.dataset.f;
+    if (!f) return;
+    const i = +el.dataset.i;
+    const q = state.questions[i];
+    if (f === 'include') { q.include = el.checked; renderStats(); saveLocalDebounced(); }
+    else if (f === 'rowIndex') {
+      const opt = (q.rowOptions || []).find(ro => ro.index === +el.value);
+      if (!opt) return;
+      q.rowIndex = +el.value;
+      const bb = FBG.buildBlanks(
+        { markerCount: countMarkers(q.tplCode), inlineAnswers: q.inlineAnswers }, opt.row);
+      q.blanks = bb.blanks;
+      q.parseIssues = (q.parseIssues || []).filter(it => !/重号文件夹/.test(it.msg))
+        .concat([{ level: 'warn', msg: '已切换到答案页 ' + opt.row.page + ' 的答案行，请核对本题答案' }]);
+      renderQList(); renderStats(); saveLocalDebounced();
+      toast('已切换答案行并重填答案，请核对');
+    }
+  });
+
+  // 手动改文件夹号后重新匹配（防抖）
+  let rematchTimer = null;
+  function debouncedRematch() {
+    clearTimeout(rematchTimer);
+    rematchTimer = setTimeout(() => {
+      if (!parsedA) return;
+      matchAnswers();
+      renderQList(); renderStats(); renderUnmatched(); saveLocalDebounced();
+    }, 600);
+  }
+
+  function updateCardBadge(i) {
+    const card = qlist.querySelector('[data-card="' + i + '"]');
+    if (!card) return;
+    const q = state.questions[i];
+    const badge = badgeOf(q);
+    const el = card.querySelector('[data-badge]');
+    el.className = 'badge ' + badge.cls;
+    el.textContent = badge.txt;
+    card.className = 'qcard ' + badge.cls;
+  }
+
+  // ── 生成 ──
+  function buildFromEditable(q, g) {
+    const items = q.blanks.map((b, i) => ({
+      key: 'blank_' + (i + 1),
+      answer: String(b.answer || '').trim(),
+      score: blankScore(q, i, g),
+      alt_answers: (b.alts || []).map(a => String(a).trim()).filter(Boolean),
+    }));
+    let title = q.title.trim();
+    if (title.length > 120) title = title.slice(0, 120);
+    return {
+      title: title,
+      description: q.description,
+      due_date: g.dueDate,
+      template_files: [{ name: (q.tplName || g.tplNameFallback).trim(), content: q.tplCode }],
+      reference_solution: '',
+      excellent_threshold: g.excellentThreshold,
+      excellent_threshold_mode: g.excellentMode,
+      assignment_type: 'fill_blank',
+      fill_blank_items: items,
+      max_score: null,
+      attachments: [],
+    };
+  }
+
+  function generate() {
+    const g = readGlobal();
+    const included = [];
+    const excluded = [];
+    state.questions.forEach(q => {
+      const b = badgeOf(q);
+      const ready = b.cls === 'ok' || (b.cls === 'warn' && !liveIssues(q).some(x => x.level === 'err'));
+      const hasErr = liveIssues(q).some(x => x.level === 'err');
+      if (!q.include) return;
+      if (g.onlyReady && hasErr) { excluded.push('第' + q.seq + '题（' + (q.folder || '无文件夹号') + '）：' + liveIssues(q).filter(x => x.level === 'err').map(x => x.msg).join('；')); return; }
+      included.push(buildFromEditable(q, g));
+    });
+    if (!included.length) { toast('没有可导出的题目（请先勾选并修正错误）'); return; }
+    const manifest = FBG.buildManifest(included);
+    const json = JSON.stringify(manifest, null, 2);
+    state.lastManifest = json;
+    $('#out-summary').textContent = '— 共 ' + included.length + ' 个作业，' +
+      (json.length / 1024).toFixed(1) + ' KB' + (excluded.length ? '，' + excluded.length + ' 个有错误的题目未包含' : '');
+    $('#out-warn').innerHTML = excluded.length
+      ? '<ul class="issues">' + excluded.map(x => '<li class="warn">未包含：' + esc(x) + '</li>').join('') + '</ul>'
+      : '';
+    $('#out-json').textContent = json.length > 8000
+      ? json.slice(0, 8000) + '\n\n…（预览已截断，完整内容以下载/复制为准）'
+      : json;
+    $('#out-mask').classList.add('show');
+  }
+
+  function crc32(u8) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function makeZip(files) {
+    const enc = new TextEncoder();
+    const chunks = [], central = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+    const dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+    for (const f of files) {
+      const nameBytes = enc.encode(f.name);
+      const crc = crc32(f.data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true);
+      lh.setUint16(4, 20, true);
+      lh.setUint16(6, 0x0800, true); // UTF-8 文件名
+      lh.setUint16(8, 0, true);      // store 不压缩
+      lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true);
+      lh.setUint32(14, crc, true);
+      lh.setUint32(18, f.data.length, true); lh.setUint32(22, f.data.length, true);
+      lh.setUint16(26, nameBytes.length, true); lh.setUint16(28, 0, true);
+      chunks.push(new Uint8Array(lh.buffer), nameBytes, f.data);
+      central.push({ nameBytes, crc, size: f.data.length, offset });
+      offset += 30 + nameBytes.length + f.data.length;
+    }
+    const cdStart = offset;
+    let cdSize = 0;
+    for (const c of central) {
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true);
+      ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+      ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true);
+      ch.setUint32(16, c.crc, true);
+      ch.setUint32(20, c.size, true); ch.setUint32(24, c.size, true);
+      ch.setUint16(28, c.nameBytes.length, true);
+      ch.setUint32(42, c.offset, true);
+      chunks.push(new Uint8Array(ch.buffer), c.nameBytes);
+      cdSize += 46 + c.nameBytes.length;
+    }
+    const eocd = new DataView(new ArrayBuffer(22));
+    eocd.setUint32(0, 0x06054b50, true);
+    eocd.setUint16(8, files.length, true); eocd.setUint16(10, files.length, true);
+    eocd.setUint32(12, cdSize, true); eocd.setUint32(16, cdStart, true);
+    chunks.push(new Uint8Array(eocd.buffer));
+    return new Blob(chunks, { type: 'application/zip' });
+  }
+
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  }
+
+  // ── 本地缓存 ──
+  function snapshot() {
+    if (!state.questions) return null;
+    const g = readGlobal();
+    return {
+      app: 'fbg', version: 1, savedAt: new Date().toISOString(), global: g,
+      items: state.questions.map(q => ({
+        seq: q.seq, page: q.page, folder: q.folder, title: q.title, titleEdited: q.titleEdited,
+        description: q.description, tplName: q.tplName, tplCode: q.tplCode,
+        tplSource: q.tplSource, tplEdited: q.tplEdited, pyHow: q.pyHow,
+        blanks: q.blanks, include: q.include, rowIndex: q.rowIndex,
+      })),
+    };
+  }
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(snapshot())); } catch (e) { /* 容量满等忽略 */ }
+  }
+  let saveTimer = null;
+  function saveLocalDebounced() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveLocal, 800);
+  }
+  function applySnapshot(s) {
+    if (!s || s.app !== 'fbg' || !s.items || !state.questions) return false;
+    if (s.items.length !== state.questions.length) {
+      toast('缓存进度与当前解析结果题目数不一致，已跳过恢复');
+      return false;
+    }
+    s.items.forEach((it, i) => {
+      const q = state.questions[i];
+      Object.assign(q, {
+        folder: it.folder != null ? it.folder : q.folder,
+        title: it.title != null ? it.title : q.title,
+        titleEdited: !!it.titleEdited,
+        description: it.description != null ? it.description : q.description,
+        tplName: it.tplName != null ? it.tplName : q.tplName,
+        tplCode: it.tplCode != null ? it.tplCode : q.tplCode,
+        tplSource: it.tplSource || q.tplSource,
+        tplEdited: !!it.tplEdited,
+        pyHow: it.pyHow || '',
+        include: it.include != null ? it.include : q.include,
+        rowIndex: it.rowIndex != null ? it.rowIndex : q.rowIndex,
+      });
+      if (it.blanks && it.blanks.length) q.blanks = it.blanks;
+      else if (q.rowIndex != null && state.answerRows[q.rowIndex]) {
+        q.blanks = FBG.buildBlanks({ markerCount: countMarkers(q.tplCode), inlineAnswers: q.inlineAnswers }, state.answerRows[q.rowIndex]).blanks;
+      }
+    });
+    if (s.global) {
+      $('#g-titlePattern').value = s.global.titlePattern || $('#g-titlePattern').value;
+      $('#g-score3').value = (s.global.score3 || [3, 3, 4]).join(',');
+      $('#g-score4').value = (s.global.score4 || [2.5, 2.5, 2.5, 2.5]).join(',');
+      if (s.global.excellentMode) $('#g-exc-mode').value = s.global.excellentMode;
+      if (s.global.excellentThreshold != null) $('#g-exc-val').value = s.global.excellentThreshold;
+      $('#g-due').value = s.global.dueDate || '';
+      $('#g-tplname').value = s.global.tplNameFallback || 'template.py';
+      $('#g-fixkw').checked = s.global.fixKeywords !== false;
+      $('#g-onlyready').checked = s.global.onlyReady !== false;
+    }
+    return true;
+  }
+
+  // ── 事件绑定 ──
+  let fileQ = null, fileA = null;
+  $('#f-questions').addEventListener('change', e => {
+    fileQ = e.target.files[0] || null;
+    $('#parse-status').textContent = '题目卷：' + (fileQ ? fileQ.name : '未选择') + '；答案卷：' + (fileA ? fileA.name : '未选择') +
+      '；程序文件夹：' + (state.pyEntries ? state.pyEntries.length + ' 个文件' : '未选择');
+    $('#btn-parse').disabled = !(fileQ && fileA);
+  });
+  $('#f-answers').addEventListener('change', e => {
+    fileA = e.target.files[0] || null;
+    $('#parse-status').textContent = '题目卷：' + (fileQ ? fileQ.name : '未选择') + '；答案卷：' + (fileA ? fileA.name : '未选择') +
+      '；程序文件夹：' + (state.pyEntries ? state.pyEntries.length + ' 个文件' : '未选择');
+    $('#btn-parse').disabled = !(fileQ && fileA);
+  });
+
+  // 程序文件夹（webkitdirectory）——读取全部文件内容建立索引
+  $('#f-pydir').addEventListener('change', async e => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const st = $('#parse-status');
+    st.textContent = '正在读取程序文件夹（' + files.length + ' 个文件）…';
+    try {
+      state.pyEntries = [];
+      for (const f of files) {
+        if (!/\.(py|txt)$/i.test(f.name)) continue; // 只索引程序/文本文件
+        const text = await f.text();
+        state.pyEntries.push({
+          relPath: f.webkitRelativePath || f.name,
+          name: f.name,
+          file: f,
+          text: String(text).replace(/\r\n/g, '\n'),
+          markerCount: (String(text).match(/[①②③④⑤⑥⑦⑧⑨⑩]/g) || []).length,
+        });
+      }
+      state.pyIndex = FBG.buildPyIndex(state.pyEntries);
+      st.textContent = '程序文件夹已载入：' + state.pyEntries.length + ' 个文件（' +
+        state.pyIndex.folders.size + ' 个文件夹号）';
+      if (state.questions) {
+        const r = await applyPyFiles();
+        renderAll(); saveLocalDebounced();
+        toast('已用原始文件重填 ' + r.matched + ' 题模板' + (r.skippedEdited ? '；' + r.skippedEdited + ' 题手动改过模板保持不变' : ''));
+      }
+    } catch (err) {
+      st.textContent = '程序文件夹读取失败：' + (err && err.message || err);
+    }
+    e.target.value = ''; // 允许重复选择同一文件夹
+  });
+
+  $('#btn-parse').addEventListener('click', async () => {
+    if (!fileQ || !fileA) return;
+    const st = $('#parse-status');
+    $('#btn-parse').disabled = true;
+    try {
+      if (typeof pdfjsLib === 'undefined') throw new Error('PDF.js 未加载（请确认 pdfjs/pdf.min.js 存在）');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = './pdfjs/pdf.worker.min.js';
+      st.textContent = '正在解析题目卷…';
+      parsedQ = FBG.parseQuestionDoc(await loadPdfPages(fileQ, (i, n) => {
+        st.textContent = '正在解析题目卷… 第 ' + i + '/' + n + ' 页';
+      }));
+      st.textContent = '正在解析答案卷…';
+      parsedA = FBG.parseAnswerDoc(await loadPdfPages(fileA, (i, n) => {
+        st.textContent = '正在解析答案卷… 第 ' + i + '/' + n + ' 页';
+      }));
+      state.answerRows = parsedA.rows;
+      rebuild();
+      let restored = false;
+      try {
+        const cached = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+        if (cached && applySnapshot(cached)) restored = true;
+      } catch (e) { /* 缓存损坏则忽略 */ }
+      if (state.pyEntries) {
+        const r = await applyPyFiles();
+        if (r && r.matched) toast('已用原始文件重填 ' + r.matched + ' 题模板');
+      }
+      if (restored) {
+        renderAll();
+        st.textContent = '解析完成：' + state.questions.length + ' 题，答案 ' + state.answerRows.length +
+          ' 行（已恢复上次校对进度）';
+        toast('已恢复上次校对进度');
+        return;
+      }
+      // 默认勾选就绪题目
+      state.questions.forEach(q => { q.include = !liveIssues(q).some(x => x.level === 'err'); });
+      renderAll();
+      st.textContent = '解析完成：' + state.questions.length + ' 题，答案 ' + state.answerRows.length +
+        ' 行。默认已勾选就绪题目，请逐题校对。';
+      toast('解析完成，请开始校对');
+    } catch (err) {
+      console.error(err);
+      st.textContent = '解析失败：' + (err && err.message || err);
+      toast('解析失败：' + (err && err.message || err));
+    } finally {
+      $('#btn-parse').disabled = false;
+    }
+  });
+
+  $('#btn-retitles').addEventListener('click', () => {
+    if (!state.questions) return;
+    const g = readGlobal();
+    let n = 0;
+    state.questions.forEach(q => {
+      if (!q.titleEdited) { q.title = autoTitle(q, g); n++; }
+    });
+    renderQList(); saveLocal();
+    toast('已重算 ' + n + ' 个标题（手动改过的不动）');
+  });
+  ['g-titlePattern', 'g-score3', 'g-score4', 'g-exc-mode', 'g-exc-val', 'g-due', 'g-tplname', 'g-fixkw', 'g-onlyready'].forEach(id => {
+    $('#' + id).addEventListener('change', () => { saveLocalDebounced(); });
+  });
+  // 切到「指定分数」时若仍是默认 80，自动改为 9（总分 10 的常见优秀线）
+  $('#g-exc-mode').addEventListener('change', () => {
+    if ($('#g-exc-mode').value === 'score' && $('#g-exc-val').value === '80') {
+      $('#g-exc-val').value = 9;
+      saveLocalDebounced();
+    }
+  });
+
+  $('#filter').addEventListener('change', renderQList);
+  $('#search').addEventListener('input', () => { clearTimeout($('#search')._h); $('#search')._h = setTimeout(renderQList, 250); });
+  $('#btn-select-ready').addEventListener('click', () => {
+    state.questions.forEach(q => { q.include = !liveIssues(q).some(x => x.level === 'err'); });
+    renderQList(); renderStats(); saveLocalDebounced();
+  });
+  $('#btn-select-all').addEventListener('click', () => {
+    state.questions.forEach(q => { q.include = true; });
+    renderQList(); renderStats(); saveLocalDebounced();
+  });
+  $('#btn-select-none').addEventListener('click', () => {
+    state.questions.forEach(q => { q.include = false; });
+    renderQList(); renderStats(); saveLocalDebounced();
+  });
+  $('#btn-generate').addEventListener('click', generate);
+
+  $('#btn-copy-json').addEventListener('click', async () => {
+    if (!state.lastManifest) return;
+    try {
+      await navigator.clipboard.writeText(state.lastManifest);
+      toast('已复制到剪贴板');
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = state.lastManifest;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast('已复制（兼容模式）');
+    }
+  });
+  $('#btn-dl-json').addEventListener('click', () => {
+    if (!state.lastManifest) return;
+    download(new Blob([state.lastManifest], { type: 'application/json' }),
+      'manifest_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.json');
+  });
+  $('#btn-dl-zip').addEventListener('click', () => {
+    if (!state.lastManifest) return;
+    const data = new TextEncoder().encode(state.lastManifest);
+    const blob = makeZip([{ name: 'manifest.json', data }]);
+    download(blob, '作业导入包_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.zip');
+  });
+  $('#btn-close-modal').addEventListener('click', () => $('#out-mask').classList.remove('show'));
+  $('#out-mask').addEventListener('click', e => {
+    if (e.target === $('#out-mask')) $('#out-mask').classList.remove('show');
+  });
+
+  $('#btn-save-progress').addEventListener('click', () => {
+    const s = snapshot();
+    if (!s) { toast('请先解析'); return; }
+    download(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }),
+      '生成器校对进度_' + new Date().toISOString().slice(0, 10) + '.json');
+  });
+  $('#btn-load-progress').addEventListener('click', () => $('#f-progress').click());
+  $('#f-progress').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const s = JSON.parse(await f.text());
+      if (applySnapshot(s)) { renderAll(); saveLocal(); toast('进度已载入'); }
+      else toast('进度文件与当前解析结果不一致，未应用');
+    } catch (err) {
+      toast('进度文件解析失败：' + err.message);
+    }
+    e.target.value = '';
+  });
+  $('#btn-clear-cache').addEventListener('click', () => {
+    localStorage.removeItem(LS_KEY);
+    toast('本地缓存已清空');
+  });
+})();
+</script>
+</body>
+</html>

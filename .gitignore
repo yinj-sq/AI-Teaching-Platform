@@ -1,0 +1,67 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+venv/
+.venv/
+.pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 环境与密钥（绝对不能提交）
+.env
+deploy/.env
+deploy/sandbox_acct.txt
+# 管理员明文凭据（V5.0：install.bat/start.bat 经 ensure_env_secrets.py 落盘，
+# 含 ADMIN_PASSWORD 明文，git add . 可能误提交）
+deploy/admin_credentials.txt
+# HTTPS 证书私钥（终审修复：此前未排除，git add . 可能把私钥提交入库）
+deploy/certs/*.pem
+deploy/certs/*.key
+# 备份产物（含完整业务 DB dump 与学生数据）
+deploy/backups/
+
+# Claude Code 配置（含 API Token）
+settings.json
+.claude/
+
+# 临时/调试文件
+*.log
+logs/
+/err.txt
+/out.txt
+/o.txt
+/_check.js
+/_chunk*.js
+/_test.js
+/test*.js
+
+# UI 探测本地产物（终审十一批补充）：_ui_fixture.json 含测试班级 id 与学生
+# 邀请码（登录凭据），_ui_result.json / _ui_shots/ 是逐控件验证的结果与截图，
+# 三者均为本机运行产物，绝不入库
+backend/_ui_fixture.json
+backend/_ui_result.json
+backend/_ui_shots/
+
+# 前端备份
+frontend/app.js.broken
+
+# 注意：Dockerfile / docker-compose*.yml / .dockerignore / pack/ 属于部署配置，必须入库，勿忽略
+
+# 数据目录
+data/
+
+# Node
+node_modules/
+
+# Windows 安装包构建产物（打包指南执行后生成，不入库）
+pack/*.exe
+
+# 终审十八批：静态资源预压缩产物（Dockerfile 构建期 / 手工部署可选生成，
+# gzip -k 与原文件并存；不入库避免二进制漂移）
+frontend/**/*.gz

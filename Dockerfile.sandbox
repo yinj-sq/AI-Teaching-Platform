@@ -1,0 +1,36 @@
+# 沙箱专用轻量镜像（终审修复 P2-10）：与业务镜像（Dockerfile）分离。
+# 沙箱容器仅运行学生代码（sandbox_worker + utils_sandbox），不携带
+# pymongo/openpyxl/tiktoken 等业务依赖——沙箱逃逸后的攻击面显著收窄，
+# 且构建更快、镜像更小。教学库版本与 requirements.txt 严格一致
+# （两个文件需同步更新，见 requirements-sandbox.txt 注释）。
+
+# V4.4.5 修复：固定基础镜像到具体 patch 版本（与主 Dockerfile 一致），
+# 保证跨月构建可复现。
+FROM python:3.11.13-slim
+
+# read-only 容器（sandbox）需要禁止写 __pycache__；日志即时输出便于采集
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# matplotlib 需要 libgl1/libglib2.0-0；tzdata 保证容器时区数据可用
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    tzdata \
+    && rm -rf /var/lib/apt/lists/*
+
+# pip 镜像可通过 ARG 指定；默认用官方 PyPI
+ARG PIP_INDEX_URL=https://pypi.org/simple
+COPY backend/requirements-sandbox.txt ./
+RUN pip install --no-cache-dir -r requirements-sandbox.txt -i ${PIP_INDEX_URL}
+
+COPY backend ./backend
+
+# 非 root 用户运行（安全加固，与主镜像一致）
+RUN useradd -m -u 1000 appuser \
+    && chown -R appuser:appuser /app
+USER appuser
+
+WORKDIR /app/backend

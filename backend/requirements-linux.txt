@@ -1,0 +1,3 @@
+# Linux/Docker 专用：在通用依赖基础上新增 gunicorn
+-r requirements.txt
+gunicorn==23.0.0

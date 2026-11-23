@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "name": "屏蔽词词典（聊天 + 生图/视频）",
+    "version": "2.0.0",
+    "updated_at": "2026-09-04",
+    "scope": "V1.0～1.1.0：把 chat_blocklist_zh.json 与 media_blocklist_zh.json 合并到一个文件，便于统一管理与分发，使用时按场景选择 chat 或 media。\nV2.0.0（2026-09-04）：经管理员确认，chat / media 两个场景的过滤规则（categories 与 bypass_detection_regex）全部清空——用户提问内容（学生聊天消息、AI 批改评语、生图/视频/音乐提示词）不再被屏蔽。注意：本文件必须保留为合法 JSON（目录、meta、categories/bypass_detection_regex 空数组），字典缺失或损坏会触发 fail-closed（拦截全部内容）。如需恢复过滤，回填规则并调用 /api/admin/reload-content-filter 热更新。"
+  },
+  "chat": {
+    "meta": {
+      "name": "聊天内容屏蔽词词典（中文）",
+      "version": "2.0.0",
+      "updated_at": "2026-09-04",
+      "scope": "V1.1.0：面向学生与AI的聊天输入/输出过滤（离线词典）。注意：词表无法覆盖所有变体，建议结合规则与审核。\nV2.0.0（2026-09-04）：规则清空，用户提问不再被屏蔽；历史版本规则见 git 记录。"
+    },
+    "normalization_suggestions": {
+      "lowercase_ascii": true,
+      "trim_spaces": true,
+      "remove_emoji": false,
+      "convert_fullwidth_to_halfwidth": true,
+      "remove_separators_regex": "[\\s\\u200b\\u200c\\u200d\\uFEFF·•._\\-—~`!@#$%^&*()+=|\\\\/:;\"'<>?,，。！？、】【（）【】《》“”‘’]+",
+      "collapse_repeated_chars": true
+    },
+    "categories": [],
+    "bypass_detection_regex": []
+  },
+  "media": {
+    "meta": {
+      "name": "生图/视频生成屏蔽词词典（中文）",
+      "version": "2.0.0",
+      "updated_at": "2026-09-04",
+      "scope": "V1.1.0：用于图像/视频生成提示词过滤：在聊天屏蔽基础上，额外加强侵权、仿冒、真人换脸等风险。注意：仅靠词表无法完全覆盖，建议叠加“是否涉及真实人物/知名IP/商标”的规则判断。\nV2.0.0（2026-09-04）：规则清空，用户生成的提示词不再被屏蔽；历史版本规则见 git 记录。"
+    },
+    "normalization_suggestions": {
+      "lowercase_ascii": true,
+      "trim_spaces": true,
+      "convert_fullwidth_to_halfwidth": true,
+      "remove_separators_regex": "[\\s\\u200b\\u200c\\u200d\\uFEFF·•._\\-—~`!@#$%^&*()+=|\\\\/:;\"'<>?,，。！？、】【（）【】《》“”‘’]+",
+      "collapse_repeated_chars": true
+    },
+    "categories": [],
+    "bypass_detection_regex": []
+  }
+}

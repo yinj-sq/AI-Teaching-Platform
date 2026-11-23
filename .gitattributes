@@ -1,0 +1,9 @@
+# 行尾与编码控制（终审七批）：防止 git 转换破坏 Windows 批处理文件
+# .bat 必须 CRLF（cmd 对 LF 批处理的括号块/goto 解析会出错导致闪退）
+*.bat text eol=crlf
+# NSIS 脚本：CRLF + UTF-8 BOM 由文件自带，git 不做转换
+*.nsi text eol=crlf
+# 批处理文本按 GBK 存储（Windows 中文系统 ANSI 代码页），git 不做编码猜测
+# （git 默认按 UTF-8 处理文本文件；GBK 文件的 diff 可能乱码但保证字节原样）
+# shell 脚本必须 LF（CRLF 的 bash 脚本每行结尾 \r 会被当命令报错）
+*.sh text eol=lf

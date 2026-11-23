@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>多模型 AI 聚合教学平台</title>
+  <link rel="icon" href="/static/favicon.ico" />
+  <link rel="stylesheet" href="/static/style.css?v=20261018f" />
+  <!-- JitViewer 文档预览 SDK（CSS：加载失败时预览功能降级但仍可用） -->
+  <link rel="stylesheet" href="/static/lib/jit-viewer.min.css?v=20261018f"
+        onerror="this.remove();console.warn('[JitViewer] CSS 加载失败，文档预览样式将降级');" />
+  <!-- 预解析/预连接：仅 app.js 真正用到的外部域名（如有）。CodeMirror 走本地，无需 CDN 预连接。 -->
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toast-wrap" class="toast-wrap"></div>
+  <div id="modal-root"></div>
+
+  <!-- 多源降级加载器 -->
+  <script src="/static/lib/loader.js?v=20261018f"></script>
+  <!-- DOMPurify（本地，用于 Markdown 渲染输出的最终净化，防御 marked.js 自身漏洞） -->
+  <script src="/static/lib/purify.min.js?v=20261018f"
+          onerror="console.warn('[DOMPurify] 加载失败，Markdown 渲染将依赖 renderer 层转义');"></script>
+  <!-- JitViewer 文档预览 SDK（约 10MB，改为按需加载：仅在预览文档时由
+       app.js loadJitViewer() 动态注入，不再阻塞首屏；加载失败时预览降级为下载）。 -->
+
+  <!-- CodeMirror 6：本地资源（与本页同源，由 /static/lib/cm/ 提供）。
+       这些模块和 index.html / app.js 来自同一台服务器，服务器可达即可加载，
+       不存在“本地失败但 CDN 成功”的情形，故不做 CDN 探测/回退。 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "style-mod":    "/static/lib/cm/style-mod.js?v=20261018f",
+      "w3c-keyname":  "/static/lib/cm/w3c-keyname.js?v=20261018f",
+      "@codemirror/state":           "/static/lib/cm/state.js?v=20261018f",
+      "@codemirror/view":            "/static/lib/cm/view.js?v=20261018f",
+      "@codemirror/commands":        "/static/lib/cm/commands.js?v=20261018f",
+      "@lezer/common":               "/static/lib/cm/lezer-common.js?v=20261018f",
+      "@lezer/lr":                 "/static/lib/cm/lezer-lr.js?v=20261018f",
+      "@lezer/highlight":            "/static/lib/cm/lezer-highlight.js?v=20261018f",
+      "@lezer/python":               "/static/lib/cm/lezer-python.js?v=20261018f",
+      "@lezer/javascript":           "/static/lib/cm/lezer-javascript.js?v=20261018f",
+      "@lezer/json":                 "/static/lib/cm/lezer-json.js?v=20261018f",
+      "@lezer/html":                 "/static/lib/cm/lezer-html.js?v=20261018f",
+      "@lezer/css":                  "/static/lib/cm/lezer-css.js?v=20261018f",
+      "@lezer/markdown":             "/static/lib/cm/lezer-markdown.js?v=20261018f",
+      "@lezer/xml":                  "/static/lib/cm/lezer-xml.js?v=20261018f",
+      "@lezer/cpp":                  "/static/lib/cm/lezer-cpp.js?v=20261018f",
+      "@lezer/java":                 "/static/lib/cm/lezer-java.js?v=20261018f",
+      "@lezer/rust":                 "/static/lib/cm/lezer-rust.js?v=20261018f",
+      "@codemirror/autocomplete":     "/static/lib/cm/autocomplete.js?v=20261018f",
+      "@codemirror/language":        "/static/lib/cm/language.js?v=20261018f",
+      "@codemirror/lang-python":     "/static/lib/cm/lang-python.js?v=20261018f",
+      "@codemirror/lang-javascript": "/static/lib/cm/lang-javascript.js?v=20261018f",
+      "@codemirror/lang-json":       "/static/lib/cm/lang-json.js?v=20261018f",
+      "@codemirror/lang-html":       "/static/lib/cm/lang-html.js?v=20261018f",
+      "@codemirror/lang-css":        "/static/lib/cm/lang-css.js?v=20261018f",
+      "@codemirror/lang-markdown":   "/static/lib/cm/lang-markdown.js?v=20261018f",
+      "@codemirror/lang-xml":        "/static/lib/cm/lang-xml.js?v=20261018f",
+      "@codemirror/lang-cpp":        "/static/lib/cm/lang-cpp.js?v=20261018f",
+      "@codemirror/lang-java":       "/static/lib/cm/lang-java.js?v=20261018f",
+      "@codemirror/lang-rust":       "/static/lib/cm/lang-rust.js?v=20261018f",
+      "@codemirror/lang-sql":        "/static/lib/cm/lang-sql.js?v=20261018f",
+      "@codemirror/theme-one-dark":  "/static/lib/cm/theme-one-dark.js?v=20261018f"
+    }
+  }
+  </script>
+
+  <script type="module">
+    (async function() {
+      try {
+        const {EditorView, keymap, placeholder, lineNumbers, drawSelection, highlightActiveLine} = await import("@codemirror/view");
+        const {EditorState} = await import("@codemirror/state");
+        const {defaultKeymap, history, historyKeymap, indentWithTab} = await import("@codemirror/commands");
+        const {python} = await import("@codemirror/lang-python");
+        const {oneDark} = await import("@codemirror/theme-one-dark");
+
+        // 语言包按需动态加载（首次用到某语言才 import 对应模块），避免一次性拉满。
+        // key 与 app.js 中 getLangFromPath() 的返回值对应。
+        const LANG_LOADERS = {
+          python:     async () => (await import("@codemirror/lang-python")).python(),
+          javascript: async () => (await import("@codemirror/lang-javascript")).javascript(),
+          typescript: async () => (await import("@codemirror/lang-javascript")).javascript({ typescript: true }),
+          jsx:        async () => (await import("@codemirror/lang-javascript")).javascript({ jsx: true }),
+          json:       async () => (await import("@codemirror/lang-json")).json(),
+          html:       async () => (await import("@codemirror/lang-html")).html(),
+          vue:        async () => (await import("@codemirror/lang-html")).html(),
+          css:        async () => (await import("@codemirror/lang-css")).css(),
+          scss:       async () => (await import("@codemirror/lang-css")).css(),
+          sass:       async () => (await import("@codemirror/lang-css")).css(),
+          less:       async () => (await import("@codemirror/lang-css")).css(),
+          markdown:   async () => (await import("@codemirror/lang-markdown")).markdown(),
+          xml:        async () => (await import("@codemirror/lang-xml")).xml(),
+          cpp:        async () => (await import("@codemirror/lang-cpp")).cpp(),
+          c:          async () => (await import("@codemirror/lang-cpp")).cpp(),
+          java:       async () => (await import("@codemirror/lang-java")).java(),
+          rust:       async () => (await import("@codemirror/lang-rust")).rust(),
+          sql:        async () => (await import("@codemirror/lang-sql")).sql(),
+        };
+        async function resolveLang(lang) {
+          const loader = LANG_LOADERS[lang];
+          if (!loader) return null;            // 未覆盖的语言 → 纯文本（光标仍精确）
+          try { return await loader(); } catch { return null; }
+        }
+
+        const sharedTheme = EditorView.theme({
+          '&': { fontSize: '13px', backgroundColor: '#282c34', height: '100%' },
+          '.cm-scroller': { fontFamily: 'Consolas, "Courier New", monospace', lineHeight: '1.6' },
+          '.cm-content': { padding: '6px 0', caretColor: '#528bff' },
+          '.cm-gutters': { fontSize: '11px', backgroundColor: '#21252b', color: '#636d83', border: 'none' },
+          '.cm-activeLine': { backgroundColor: '#2c323d' },
+          '.cm-cursor': { borderLeftColor: '#528bff' },
+          '.cm-selectionBackground, ::selection': { backgroundColor: '#3e4451' },
+        });
+
+        const cmInstances = new Map();
+        // 修复（P3）：nbRenderCells 批量创建多个 CodeMirror 实例时仅首个实例自动
+        // focus——原实现每个实例都 setTimeout focus，后建实例抢占焦点，批量渲染
+        // 后光标总是落在最后一个单元格
+        let _nbFirstFocusDone = false;
+
+        window.CodeMirrorNB = {
+          create(el, initialDoc, onChange) {
+            const view = new EditorView({
+              doc: initialDoc || '',
+              extensions: [
+                lineNumbers(), highlightActiveLine(), history(), drawSelection(),
+                placeholder('输入 Python 代码…'),
+                keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+                python(), oneDark,
+                EditorView.updateListener.of(update => {
+                  if (update.docChanged && onChange) onChange(update.state.doc.toString());
+                }),
+                sharedTheme,
+              ],
+              parent: el,
+            });
+            const idx = el.dataset.cmIdx;
+            if (idx) cmInstances.set(idx, view);
+            // 修复（P3）：仅首个实例自动 focus（模块级标志），其余实例不再抢焦点
+            if (!_nbFirstFocusDone) { _nbFirstFocusDone = true; setTimeout(() => view.focus(), 100); }
+            return view;
+          },
+          destroy(idx) { const v = cmInstances.get(idx); if (v) { v.destroy(); cmInstances.delete(idx); } },
+          getValue(idx) { const v = cmInstances.get(idx); return v ? v.state.doc.toString() : ''; },
+          setValue(idx, text) { const v = cmInstances.get(idx); if (v) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text || '' } }); },
+          focus(idx) { const v = cmInstances.get(idx); if (v) v.focus(); },
+        };
+
+        // 通用文件编辑器（单实例，按文件语言切换高亮）。供网盘文本编辑器使用。
+        // 用 Compartment 动态重配语言，避免重建实例丢失光标/历史。
+        const {Compartment} = await import("@codemirror/state");
+        let fileView = null;
+        const langCompartment = new Compartment();
+        window.CodeMirrorFile = {
+          available: true,
+          async create(el, initialDoc, lang, onChange, onSave) {
+            if (fileView) { try { fileView.destroy(); } catch {} fileView = null; }
+            const support = await resolveLang(lang);
+            const extra = [];
+            if (onSave) extra.push(keymap.of([{ key: 'Mod-s', run: () => { onSave(); return true; } }]));
+            fileView = new EditorView({
+              state: EditorState.create({
+                doc: initialDoc || '',
+                extensions: [
+                  lineNumbers(), highlightActiveLine(), history(), drawSelection(),
+                  ...extra,
+                  keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+                  langCompartment.of(support ? support : []),
+                  oneDark,
+                  EditorView.updateListener.of(update => {
+                    if (update.docChanged && onChange) onChange(update.state.doc.toString());
+                  }),
+                  sharedTheme,
+                ],
+              }),
+              parent: el,
+            });
+            setTimeout(() => fileView && fileView.focus(), 50);
+            return fileView;
+          },
+          async setLang(lang) {
+            if (!fileView) return;
+            const support = await resolveLang(lang);
+            fileView.dispatch({ effects: langCompartment.reconfigure(support ? support : []) });
+          },
+          getValue() { return fileView ? fileView.state.doc.toString() : ''; },
+          setValue(text) {
+            if (fileView) fileView.dispatch({ changes: { from: 0, to: fileView.state.doc.length, insert: text || '' } });
+          },
+          focus() { if (fileView) fileView.focus(); },
+          destroy() { if (fileView) { try { fileView.destroy(); } catch {} fileView = null; } },
+        };
+      } catch (e) {
+        console.warn('[CodeMirror] 加载失败，使用纯文本编辑模式:', e.message);
+      }
+    })();
+  </script>
+
+  <!-- 主应用：loader 完成或超时后启动 -->
+  <script>
+  // 显示加载提示
+  var app = document.getElementById('app');
+  if (app) {
+    app.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;"><div style="font-size:24px;color:#6b7280;">⏳ 正在加载资源...</div><div style="font-size:12px;color:#9ca3af;margin-top:8px;">本地资源加载中…</div></div>';
+  }
+  
+  var boot = function() {
+    var s = document.createElement('script');
+    s.src = '/static/app.js?v=20261018f';  // app.js 有更新时递增版本戳，防浏览器缓存旧版（V5.0 起与 style.css 及 /static/lib/ 全部静态资源戳统一为本批发布时间戳 20261018f，下次改动任一静态资源时整批递增）
+    document.body.appendChild(s);
+  };
+  Promise.race([
+    (window.__loaderReady || Promise.resolve()),
+    new Promise(function(r) { setTimeout(r, 8000); }) // 增加超时到8秒，确保本地资源加载完成
+  ]).then(boot);
+  </script>
+
+  <!-- 项目版权归属（常驻页脚，覆盖加载态与无脚本回退；进入应用后由 app.js 的 ensureCopyright 维护） -->
+  <div class="app-copyright">© 2026 YINJUN 版权所有 · 以 MIT 协议开源</div>
+</body>
+</html>

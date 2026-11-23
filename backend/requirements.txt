@@ -1,0 +1,34 @@
+# 核心（Windows / Linux 通用）
+fastapi==0.139.0
+starlette==1.3.1
+uvicorn[standard]==0.32.1
+pymongo==4.17.0
+pydantic==2.10.3
+pydantic-settings==2.6.1
+PyJWT[crypto]==2.13.0
+passlib==1.7.4  # 已停止维护（无已知 CVE）；如后续升级依赖，建议迁移 pwdlib 或直接使用 bcrypt
+bcrypt==4.0.1
+python-multipart==0.0.32
+httpx==0.28.1
+openpyxl==3.1.5
+python-dotenv==1.2.2
+tiktoken==0.8.0
+charset-normalizer==3.4.0
+# WebSocket 客户端（V5.3：讯飞语音识别/合成；uvicorn[standard] 已间接引入，
+# 此处显式钉版防解析漂移）
+websockets==17.2
+
+# 教学库（编程模块预装，学生可直接 import 使用）
+# V4.4.5 修复：此前为浮动版本（>=），跨月构建可能漂移到不兼容的新版本，
+# 导致"开发环境可用、镜像构建后报错"的复现性问题。已按当前验证通过的
+# 版本精确锁定；升级教学库时请同步更新此处并回归测试。
+numpy==2.4.6
+matplotlib==3.11.1
+pandas==3.0.5
+scipy==1.17.1
+sympy==1.14.0
+requests==2.34.2
+beautifulsoup4==4.15.0
+
+# Redis cache support (optional for multi-worker deployment)
+redis==8.1.0

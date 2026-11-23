@@ -1,0 +1,15 @@
+# 沙箱容器专用依赖清单（终审 P2-10）：与业务镜像分离。
+# 沙箱容器只运行学生代码，不携带 pymongo/openpyxl/tiktoken/redis 等业务
+# 依赖——逃逸后的攻击面显著收窄（纵深防御）。版本与 requirements.txt
+# 严格一致（教学库需同步更新，避免学生环境与后端镜像漂移）。
+fastapi==0.139.0
+uvicorn[standard]==0.32.1
+
+# 教学库（编程模块预装，学生可直接 import 使用）——与 requirements.txt 同步
+numpy==2.4.6
+matplotlib==3.11.1
+pandas==3.0.5
+scipy==1.17.1
+sympy==1.14.0
+requests==2.34.2
+beautifulsoup4==4.15.0

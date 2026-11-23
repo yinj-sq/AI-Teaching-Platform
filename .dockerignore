@@ -1,0 +1,88 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 环境与密钥
+.env
+# V4.4.7：显式双保险——.env 无斜杠模式对子目录的匹配语义不明确，
+# 补 backend/.env 与 **/.env 确保 backend/ 下残留的 .env 也不进 build context
+backend/.env
+**/.env
+# 终审修复（P2）：整个 deploy/ 目录不进 build context——deploy/certs 可能存放
+# 私钥（fullchain.pem/privkey.pem），部署时经 volume 挂载，构建无需
+deploy/
+
+# 运行数据与日志（不进 build context；容器内由 volume 挂载）
+data/
+logs/
+.pytest_cache/
+backend/.pytest_cache/
+# 终审四批（P3）：测试代码不进生产镜像（无密钥，仅体积/暴露面收窄）
+backend/tests/
+# 终审十八批（P3）：UI 探针本地产物绝不入库/分发（_ui_fixture.json 含测试班级
+# 与邀请码凭据；_ui_shots 为探针截图）——Dockerfile 的 COPY backend ./backend
+# 会把 build context 整体带入镜像层
+backend/_ui_fixture.json
+backend/_ui_result.json
+backend/_ui_shots/
+
+# 临时/调试文件
+*.log
+err.txt
+out.txt
+o.txt
+
+# 调试/测试脚本
+# 终审修复：全部根锚定（/ 前缀）——此前 m*.js/p*.js 等无斜杠模式按任意层级
+# basename 匹配，把 frontend/lib/marked.min.js、purify.min.js 等运行时库排除出
+# build context：镜像分发（无 bind mount）时 /static/lib/ 下 404，Markdown 渲染
+# 降级、DOMPurify XSS 过滤缺失。根锚定后仅排除根目录调试脚本。
+/_check.js
+/_chunk*.js
+/_test.js
+/m*.js
+/n*.js
+/p*.js
+/tc*.js
+/test*.js
+
+# 文档（不需要进镜像，但保留屏蔽词字典用于内容过滤）
+docs/*
+!docs/屏蔽词字典(无过滤规则).txt
+
+# 打包工具（Windows 安装包，不需要进镜像）
+pack/
+
+# Git
+.git/
+.gitignore
+
+# Docker
+Dockerfile
+docker-compose.yml
+# # 终审五批（P3）：与 base compose 一起排除（无密钥，仅 build context 略减小）
+docker-compose.https.yml
+.dockerignore
+
+# 前端备份
+frontend/app.js.broken
+
+# V5.3 审查修复（P2）：宿主侧预压缩产物不进 build context——Dockerfile 会重新
+# 生成（gzip -kf9）；超大目录与 git 属性文件也不需要
+frontend/**/*.gz
+node_modules/
+.gitattributes
+
+# Claude Code 配置（不应打包进镜像）
+settings.json
+.claude/
