@@ -418,6 +418,7 @@ def models(database=Depends(get_db), s: dict = Depends(get_current_student)):
         item = {
             "id": str(m.get("_id", "")),
             "model_id": m.get("model_id", ""),
+            "upstream_model_id": m.get("upstream_model_id") or "",
             "model_name": m.get("model_name", ""),
             "provider": m.get("provider", ""),
             "model_type": mt,

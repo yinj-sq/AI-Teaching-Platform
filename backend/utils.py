@@ -621,12 +621,14 @@ def resolve_chat_url(raw_url: str, api_format: str = "openai") -> str:
     - 阿里云通义:     https://dashscope.aliyuncs.com/compatible-mode/v1 → /compatible-mode/v1/chat/completions
     - 智谱AI:        https://open.bigmodel.cn/api/paas/v4 → /api/paas/v4/chat/completions
     - 月之暗面Kimi:   https://api.moonshot.cn/v1          → /v1/chat/completions
-    - DeepSeek:      https://api.deepseek.com/v1          → /v1/chat/completions
+    - DeepSeek:      https://api.deepseek.com/v1          → /v1/chat/completions（另有 /anthropic）
     - 百度文心:       https://qianfan.baidubce.com/v2     → /v2/chat/completions
     - 腾讯混元:       https://api.hunyuan.cloud.tencent.com/v1 → /v1/chat/completions
     - 火山引擎豆包:   https://ark.cn-beijing.volces.com/api/v3 → /api/v3/chat/completions
-    - Minimax(OpenAI): https://api.minimaxi.com/v1        → /v1/chat/completions
-    - Minimax(Anthropic): https://api.minimaxi.com/anthropic → /anthropic/v1/messages
+    - MiniMax(OpenAI): https://api.minimax.cn/v1        → /v1/chat/completions
+    - MiniMax(Anthropic): https://api.minimax.cn/anthropic → /anthropic/v1/messages
+    - Agnes(国内站):   https://api.agnes-ai.cn/v1        → /v1/chat/completions（/v1/messages 同源）
+    - Agnes(国际站):   https://apihub.agnes-ai.com/v1    → /v1/chat/completions
     - Responses API:  https://token.sensenova.cn/v1       → /v1/responses（api_format=openai_responses）
 
     规则：

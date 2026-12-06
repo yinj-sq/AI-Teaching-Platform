@@ -26,7 +26,7 @@ const State = {
 
 const API_BASE = '';
 // 前端版本标识（与后端发布版本对齐，显示于页脚版权行与控制台）
-const APP_VERSION = '5.3.0';
+const APP_VERSION = '6.0.0';
 console.log(`[AI 教学平台] 前端版本 v${APP_VERSION}`);
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -895,10 +895,16 @@ function renderModelList() {
   const q = ($('#model-q')?.value || '').toLowerCase();
   const renderGroup = (root, list) => {
     root.innerHTML = '';
-    list.filter(m => !q || m.model_name.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)).forEach(m => {
+    list.filter(m => !q || m.model_name.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)
+      || (m.model_id || '').toLowerCase().includes(q)).forEach(m => {
       const card = document.createElement('div');
       card.className = 'model-card' + (State.currentModel?.model_id === m.model_id ? ' active' : '');
-      card.innerHTML = `<div class="name">${escapeHtml(m.model_name)} ${m.is_chinese ? '🇨🇳' : ''}</div>`;
+      // V6.0：同名模型跨厂商时显示厂商；平台别名与上游名不同时一并展示
+      const subParts = [m.provider || ''];
+      if (m.upstream_model_id && m.upstream_model_id !== m.model_id) subParts.push('上游 ' + m.upstream_model_id);
+      const subLine = subParts.filter(Boolean).join(' · ');
+      card.innerHTML = `<div class="name">${escapeHtml(m.model_name)} ${m.is_chinese ? '🇨🇳' : ''}</div>`
+        + (subLine ? `<div style="font-size:11px;color:#9ca3af;margin-top:2px;word-break:break-all;">${escapeHtml(subLine)}</div>` : '');
       card.onclick = () => {
         State.currentModel = m;
         const targetMode = (m.model_type === 'code') ? 'code' : (m.model_type === 'image') ? 'image' : (m.model_type === 'video') ? 'video' : (m.model_type === 'audio') ? 'audio' : 'chat';
@@ -2947,8 +2953,8 @@ function renderVideoPane() {
   if (!model) { main.innerHTML = '<p style="color:#6b7280;text-align:center;padding-top:40px;">请先在左侧选择一个视频模型</p>'; return; }
   const vfmt = model.api_format || 'openai';
   const isLegacyVideo = ['openai', 'agnes_video', ''].includes(vfmt);
-  const vNames = { openai_video: 'OpenAI Sora 2', kling: '可灵 Kling', seedance: '火山方舟 Seedance', wan_video: '通义万相 Wan', minimax_video: 'MiniMax 海螺', veo: 'Google Veo' };
-  const durOpts = { openai_video: [4, 8, 12], kling: [5, 10], seedance: [5, 10], wan_video: [5, 10], minimax_video: [6, 10], veo: [8] }[vfmt] || [5];
+  const vNames = { agnes_video_25: 'Agnes Video 2.5', openai_video: 'OpenAI Sora 2', kling: '可灵 Kling', seedance: '火山方舟 Seedance', wan_video: '通义万相 Wan', minimax_video: 'MiniMax 海螺 Hailuo', minimax_video_v2: 'MiniMax H3（视频 V2）', veo: 'Google Veo' };
+  const durOpts = { agnes_video_25: [4, 5, 6, 8, 10, 12], minimax_video_v2: [4, 5, 6, 8, 10, 15], openai_video: [4, 8, 12], kling: [5, 10], seedance: [5, 10], wan_video: [5, 10], minimax_video: [6, 10], veo: [8] }[vfmt] || [5];
   const paramsHtml = isLegacyVideo ? `
       <div style="display:flex; gap:12px;">
         <div class="form-group" style="flex:1;"><label>分辨率</label><select id="vid-resolution">
@@ -2980,6 +2986,7 @@ function renderVideoPane() {
         <div class="form-group" style="flex:1;"><label>清晰度</label><select id="vid-res">
           <option value="720p" selected>720p</option>
           <option value="1080p">1080p</option>
+          ${['agnes_video_25', 'minimax_video_v2'].includes(vfmt) ? '<option value="2k">2K 超清</option>' : ''}
         </select></div>
         <div class="form-group" style="flex:1;"><label>时长</label><select id="vid-dur">
           ${durOpts.map((d, i) => `<option value="${d}" ${i === 0 ? 'selected' : ''}>${d} 秒</option>`).join('')}
@@ -3528,9 +3535,11 @@ function renderImageHistory() {
 }
 
 // ============= 音频生成界面 =============
-// V5.3：音频模型能力分类（与后端 services/audio_adapters 的格式清单保持一致）
-const AUDIO_ASR_FORMATS = ['openai_asr', 'tencent_asr', 'ali_asr', 'volc_asr', 'iflytek_asr'];
-const AUDIO_TTS_FORMATS = ['openai_tts', 'tencent_tts', 'ali_tts', 'volc_tts', 'iflytek_tts'];
+// V6.0：音频模型能力分类（与后端 services/audio_adapters 的格式清单保持一致）
+const AUDIO_ASR_FORMATS = ['openai_asr', 'minimax_asr', 'deepseek_asr',
+  'tencent_asr', 'ali_asr', 'volc_asr', 'iflytek_asr'];
+const AUDIO_TTS_FORMATS = ['openai_tts', 'minimax_tts', 'deepseek_tts',
+  'tencent_tts', 'ali_tts', 'volc_tts', 'iflytek_tts'];
 
 function renderAudioPane() {
   const main = $('#student-main');
@@ -3620,7 +3629,7 @@ function renderAsrPane(main, model) {
   // V5.3 审查修复（P2）：语言选项按协议收敛——讯飞仅中/英；阿里/火山自动识别
   // （后端不消费 language，选择粤语/日语等会得到错误结果且无提示）
   let langField;
-  if (fmt === 'ali_asr' || fmt === 'volc_asr') {
+  if (fmt === 'ali_asr' || fmt === 'volc_asr' || fmt === 'deepseek_asr') {
     langField = '<div style="font-size:12px;color:#9ca3af;padding-top:8px;">该协议自动识别语言（无需选择）</div>';
   } else if (fmt === 'iflytek_asr') {
     langField = `<select id="asr-lang">
@@ -3654,6 +3663,8 @@ function renderAsrPane(main, model) {
         <div style="font-size:12px;color:#6b7280;line-height:1.9;">
           · 讯飞一句话识别仅支持 16kHz 单声道 WAV/PCM；<br>
           · 腾讯云一句话识别约 60 秒内、≤5MB；<br>
+          · MiniMax asr-1.0 支持 wav/mp3/m4a/aac/flac/opus/ogg，≤500 秒、≤50MB；<br>
+          · DeepSeek 仅支持 16 位 PCM WAV 或 Ogg Opus，≤120 秒、≤8MB；<br>
           · 识别结果可用于直接复制到对话/作业中。
         </div>
       </div>
@@ -3716,6 +3727,10 @@ async function transcribeAudio() {
 function renderTtsPane(main, model) {
   const fmt = (model.api_format || '').toLowerCase();
   const voiceOptions = {
+    minimax_tts: [['male-qn-qingse', '青涩青年音色（男声）'], ['female-shaonv', '少女音色（女声）'],
+                  ['male-qn-jingying', '精英青年音色（男声）'], ['female-yujie', '御姐音色（女声）'],
+                  ['presenter_male', '主持人（男声）'], ['presenter_female', '主持人（女声）']],
+    deepseek_tts: [['stella', 'stella 海星（女声）'], ['tide', 'tide 暗潮（男声）']],
     tencent_tts: [['101001', '101001 智瑜（女声）'], ['101002', '101002 智聆（女声）'],
                   ['101003', '101003 智美（女声）'], ['101004', '101004 智云（男声）']],
     ali_tts: [['longxiaochun_v2', '龙小淳（女声）'], ['longwan_v2', '龙婉（女声）'],
@@ -3730,7 +3745,9 @@ function renderTtsPane(main, model) {
     : `<input id="tts-voice" placeholder="音色名，如 alloy / nova / onyx（可留空用默认）" />`;
   // V5.3 审查修复（P2）：输出格式按协议收敛——腾讯按句分段拼接（WAV 拼接不是合法
   // 单文件）、阿里返回格式不可控，均只提供 MP3；火山/OpenAI 可提供 WAV。
+  // V6.0：DeepSeek 仅支持 WAV/PCM，前端默认并只提供 WAV。
   const mp3Only = ['tencent_tts', 'ali_tts', 'iflytek_tts'].includes(fmt);
+  const wavOnly = ['deepseek_tts'].includes(fmt);
   main.innerHTML = `
     <div class="image-gen-wrap">
       <div class="image-gen-left">
@@ -3741,8 +3758,8 @@ function renderTtsPane(main, model) {
         <div style="display:flex; gap:12px;">
           <div class="form-group" style="flex:1;"><label>音色</label>${voiceField}</div>
           <div class="form-group" style="flex:1;"><label>音频格式</label><select id="tts-format">
-            <option value="mp3" selected>MP3</option>
-            ${mp3Only ? '' : '<option value="wav">WAV</option>'}
+            ${wavOnly ? '<option value="wav" selected>WAV</option>'
+              : `<option value="mp3" selected>MP3</option>${mp3Only ? '' : '<option value="wav">WAV</option>'}`}
           </select></div>
         </div>
         <button class="btn btn-primary btn-block" id="tts-go-btn">🔊 合成语音</button>
@@ -4689,7 +4706,7 @@ async function tabModels(c) {
   const renderRow = m => `
     <tr>
       <td><input type="checkbox" data-sel="${m.id}" data-section-row="${m.model_type}-${m.is_chinese ? 'cn' : 'intl'}" style="margin-right:8px;" /></td>
-      <td><code>${escapeHtml(m.model_id)}</code></td>
+      <td><code>${escapeHtml(m.model_id)}</code>${m.upstream_model_id && m.upstream_model_id !== m.model_id ? `<div style="font-size:10px;color:#9ca3af;">上游：<code>${escapeHtml(m.upstream_model_id)}</code></div>` : ''}</td>
       <td>${escapeHtml(m.model_name)} ${m.is_chinese ? '🇨🇳' : ''} ${m.has_custom_api ? '<span style="font-size:10px;color:#6b7280;margin-left:4px;" title="使用自定义API配置">🔧</span>' : ''}</td>
       <td>${escapeHtml(m.provider)}</td>
       <td><span class="tag ${tagColors[m.model_type]||'tag-success'}">${m.model_type}${m.api_format && m.api_format !== 'openai' ? ' / ' + escapeHtml(m.api_format) : ''}</span>${m.client_profile ? ` <span class="tag tag-info" title="客户端标识">${escapeHtml(m.client_profile)}</span>` : ''}</td>
@@ -4869,11 +4886,21 @@ function modelForm(m) {
         <div class="form-row">
           <div class="input-group">
             <label>模型 ID *</label>
-            <input id="m-mid" value="${escapeHtml(m.model_id||'')}" placeholder="例如 gpt-4o、deepseek-chat" />
+            <input id="m-mid" value="${escapeHtml(m.model_id||'')}" placeholder="例如 gpt-4o、deepseek-flash" />
           </div>
           <div class="input-group">
             <label>显示名称 *</label>
             <input id="m-mname" value="${escapeHtml(m.model_name||'')}" placeholder="例如 GPT-4o" />
+          </div>
+        </div>
+        <div class="form-row single" style="margin-top:12px;">
+          <div class="input-group">
+            <label>上游模型 ID（可选，同名模型跨厂商时使用）</label>
+            <input id="m-upmid" value="${escapeHtml(m.upstream_model_id||'')}" placeholder="真实发给上游的模型名，例如 deepseek-v3" />
+            <div style="font-size:11px;color:#9ca3af;margin-top:4px;">
+              平台内「模型 ID」必须唯一；若两家厂商都提供 <code>deepseek-v3</code>，可把模型 ID 设为
+              <code>deepseek-v3@厂商A</code>，此处填 <code>deepseek-v3</code>。留空则与模型 ID 相同。
+            </div>
           </div>
         </div>
         <div class="form-row single">
@@ -4907,6 +4934,10 @@ function modelForm(m) {
                 ['minimax_music', '音频 · MiniMax Music（音乐生成）'],
                 ['openai_asr', '音频 · OpenAI 兼容语音识别（/audio/transcriptions）'],
                 ['openai_tts', '音频 · OpenAI 兼容语音合成（/audio/speech）'],
+                ['minimax_asr', '音频 · MiniMax 语音识别（asr-1.0）'],
+                ['minimax_tts', '音频 · MiniMax 语音合成（speech-2.8）'],
+                ['deepseek_asr', '音频 · DeepSeek 语音识别（/v1/tools/asr）'],
+                ['deepseek_tts', '音频 · DeepSeek 语音合成（/v1/tools/tts）'],
                 ['tencent_asr', '音频 · 腾讯云一句话识别'],
                 ['tencent_tts', '音频 · 腾讯云语音合成'],
                 ['ali_asr', '音频 · 阿里百炼语音识别（Qwen-ASR）'],
@@ -4915,18 +4946,20 @@ function modelForm(m) {
                 ['volc_tts', '音频 · 火山引擎语音合成'],
                 ['iflytek_asr', '音频 · 讯飞语音听写（一句话识别）'],
                 ['iflytek_tts', '音频 · 讯飞在线语音合成'],
-                ['agnes_image', '图像 · Agnes Image'],
+                ['agnes_image', '图像 · Agnes Image（2.0 / 2.1 / 2.5）'],
                 ['seedream', '图像 · 火山方舟 Seedream（豆包）'],
                 ['qwen_image', '图像 · 阿里百炼 通义万相 / Qwen-Image（DashScope）'],
                 ['gemini_image', '图像 · Google Gemini 原生（Nano Banana）'],
                 ['chat_image', '图像 · 经 /chat/completions 出图（OpenRouter/聚合平台的 Nano Banana 等）'],
                 ['grok_image', '图像 · xAI Grok Image'],
-                ['agnes_video', '视频 · Agnes Video'],
+                ['agnes_video', '视频 · Agnes Video（旧版 /v1/videos）'],
+                ['agnes_video_25', '视频 · Agnes Video 2.5 / 2.5 Flash'],
                 ['openai_video', '视频 · OpenAI Sora 2'],
                 ['kling', '视频 · 可灵 Kling'],
                 ['seedance', '视频 · 火山方舟 Seedance'],
                 ['wan_video', '视频 · 阿里百炼 通义万相 Wan'],
-                ['minimax_video', '视频 · MiniMax 海螺 Hailuo'],
+                ['minimax_video', '视频 · MiniMax 海螺 Hailuo（旧版 /v1）'],
+                ['minimax_video_v2', '视频 · MiniMax H3（V2 /v2/video_generation）'],
                 ['veo', '视频 · Google Veo'],
               ].map(([v, l]) => `<option value="${v}" ${(m.api_format || 'openai') === v ? 'selected' : ''}>${l}</option>`).join('')}
             </select>
@@ -5014,6 +5047,7 @@ function modelForm(m) {
       }
       const body = {
         model_id: $('#m-mid').value,
+        upstream_model_id: ($('#m-upmid')?.value || '').trim() || null,
         model_name: $('#m-mname').value,
         provider: $('#m-mp').value,
         model_type: $('#m-mt').value,
@@ -5080,6 +5114,10 @@ function modelForm(m) {
   const _credHints = {
     openai_asr: 'OpenAI 兼容语音识别端点（/v1/audio/transcriptions）；API Key 留空则继承系统配置。',
     openai_tts: 'OpenAI 兼容语音合成端点（/v1/audio/speech）；API Key 留空则继承系统配置。',
+    minimax_asr: 'MiniMax 语音识别：API Key 填 MiniMax API Key；Base URL 建议 https://api.minimax.cn/v1（国际站 https://api.minimax.io/v1）；模型 ID 用 asr-1.0。',
+    minimax_tts: 'MiniMax 语音合成：API Key 填 MiniMax API Key；Base URL 建议 https://api.minimax.cn/v1；模型 ID 如 speech-2.8-hd。',
+    deepseek_asr: 'DeepSeek 语音识别：API Key 填 DeepSeek API Key；Base URL 填 https://api.deepseek.com（自动拼接 /v1/tools/asr）；仅支持 WAV/Ogg Opus（≤8MB、≤120 秒）。',
+    deepseek_tts: 'DeepSeek 语音合成：API Key 填 DeepSeek API Key；Base URL 填 https://api.deepseek.com（自动拼接 /v1/tools/tts）；音色 stella（女声）/ tide（男声），仅 WAV/PCM。',
     tencent_asr: '腾讯云一句话识别：API Key 填 JSON，如 {"secret_id":"AKID...","secret_key":"..."}；支持 wav/mp3/m4a/pcm（≤5MB、约 60 秒内）。',
     tencent_tts: '腾讯云语音合成：API Key 填 JSON，如 {"secret_id":"AKID...","secret_key":"..."}；音色（语音合成面板）填数字，如 101001。',
     ali_asr: '阿里百炼语音识别：API Key 填 DashScope API Key；推荐模型 qwen3-asr-flash。',
@@ -5098,10 +5136,12 @@ function modelForm(m) {
     // V5.3 审查修复（P2）：音频/图像/视频协议自动切换模型类型——原实现需教师
     // 手动再点类型按钮，容易创建"chat 类型的 ASR 模型"导致学生端入口错误
     const _fmtType = (() => {
-      if (['minimax_music', 'openai_asr', 'openai_tts', 'tencent_asr', 'tencent_tts',
+      if (['minimax_music', 'openai_asr', 'openai_tts', 'minimax_asr', 'minimax_tts',
+           'deepseek_asr', 'deepseek_tts', 'tencent_asr', 'tencent_tts',
            'ali_asr', 'ali_tts', 'volc_asr', 'volc_tts', 'iflytek_asr', 'iflytek_tts'].includes(f)) return 'audio';
       if (['agnes_image', 'seedream', 'qwen_image', 'gemini_image', 'chat_image', 'grok_image'].includes(f)) return 'image';
-      if (['agnes_video', 'openai_video', 'kling', 'seedance', 'wan_video', 'minimax_video', 'veo'].includes(f)) return 'video';
+      if (['agnes_video', 'agnes_video_25', 'openai_video', 'kling', 'seedance',
+           'wan_video', 'minimax_video', 'minimax_video_v2', 'veo'].includes(f)) return 'video';
       return null;
     })();
     if (_fmtType) {
@@ -5513,12 +5553,15 @@ async function tabConfig(c) {
               <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">阿里云（通义千问）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://dashscope.aliyuncs.com/compatible-mode/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/compatible-mode/v1/chat/completions</td></tr>
               <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">智谱 AI（GLM）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://open.bigmodel.cn/api/paas/v4</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/api/paas/v4/chat/completions</td></tr>
               <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">月之暗面（Kimi）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.moonshot.cn/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v1/chat/completions</td></tr>
-              <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">深度求索（DeepSeek）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.deepseek.com/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v1/chat/completions</td></tr>
+              <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">深度求索（DeepSeek）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.deepseek.com/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v1/chat/completions（最新模型 deepseek-flash / deepseek-v4-pro，支持工具调用与 Responses）</td></tr>
+              <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">DeepSeek（Anthropic 协议）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.deepseek.com/anthropic</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/anthropic/v1/messages（Claude Code 等客户端可用）</td></tr>
               <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">百度智能云（文心）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://qianfan.baidubce.com/v2</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v2/chat/completions</td></tr>
               <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">腾讯混元</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.hunyuan.cloud.tencent.com/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v1/chat/completions</td></tr>
               <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">火山引擎（豆包）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://ark.cn-beijing.volces.com/api/v3</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/api/v3/chat/completions</td></tr>
-              <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">Minimax（OpenAI兼容）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.minimaxi.com/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v1/chat/completions</td></tr>
-              <tr><td style="padding:4px 8px;">Minimax（Anthropic兼容）</td><td style="padding:4px 8px;font-family:monospace;font-size:10px;">https://api.minimaxi.com/anthropic</td><td style="padding:4px 8px;font-size:10px;">/anthropic/v1/messages</td></tr>
+              <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">MiniMax（OpenAI 兼容）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.minimax.cn/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v1/chat/completions（新域名；国际站 https://api.minimax.io/v1）</td></tr>
+              <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">MiniMax（Anthropic 兼容）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.minimax.cn/anthropic</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/anthropic/v1/messages</td></tr>
+              <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">Agnes AI（国内站）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.agnes-ai.cn/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v1/chat/completions（国际站 https://apihub.agnes-ai.com/v1）</td></tr>
+              <tr><td style="padding:4px 8px;">Agnes AI（Anthropic 兼容）</td><td style="padding:4px 8px;font-family:monospace;font-size:10px;">https://api.agnes-ai.cn/v1</td><td style="padding:4px 8px;font-size:10px;">/v1/messages（同一 Base URL，协议选 Anthropic）</td></tr>
             </tbody>
           </table>
           <p style="margin-top:8px;color:#9ca3af;">💡 提示：只需填写到版本号路径（如 /v1、/v4），系统会自动拼接 /chat/completions 或 /messages 端点。若使用 Anthropic 兼容协议，请在模型管理中将对应模型的 API 格式设为 "anthropic"。</p>
@@ -5573,10 +5616,16 @@ async function tabConfig(c) {
       <button class="btn btn-secondary" id="backfill-btn">修复历史数据（回填班级名称）</button>
 
       <h2 style="margin-top:24px;">🛡️ 屏蔽词字典</h2>
+      <div style="font-size:12px;color:#6b7280;line-height:1.8;margin-bottom:8px;">
+        平台默认<b>不拦截任何内容</b>（使用「无过滤规则」字典）。如需启用过滤，请先下载模板填写词表，
+        再点「上传自定义字典」；随时可点「恢复默认字典」回到无过滤状态。
+      </div>
       <div id="cf-status" style="font-size:13px;color:#374151;line-height:1.9;padding:10px 12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:10px;">加载中…</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button class="btn btn-secondary" id="reload-filter-btn">🔄 重载当前字典</button>
         <button class="btn btn-primary" id="cf-upload-btn">📤 上传自定义字典</button>
+        <button class="btn btn-secondary" id="cf-tpl-txt">📄 下载 TXT 模板</button>
+        <button class="btn btn-secondary" id="cf-tpl-json">📄 下载 JSON 模板</button>
         <button class="btn btn-secondary" id="cf-reset-btn" style="display:none;">↩️ 恢复默认字典</button>
         <input type="file" id="cf-file" accept=".json,.txt" style="display:none;" />
         <span style="font-size:12px;color:#6b7280;">支持 .json（完整字典结构）或 .txt（每行一个词）；上传后立即生效，「恢复默认字典」可回退</span>
@@ -5622,6 +5671,8 @@ async function tabConfig(c) {
     finally { btn.disabled = false; btn.textContent = '🔄 重载当前字典'; }
   };
   $('#cf-upload-btn').onclick = () => $('#cf-file').click();
+  $('#cf-tpl-txt').onclick = () => downloadFile('/admin/content-filter/template?fmt=txt', '屏蔽词字典模板.txt');
+  $('#cf-tpl-json').onclick = () => downloadFile('/admin/content-filter/template?fmt=json', '屏蔽词字典模板.json');
   $('#cf-file').onchange = async () => {
     const f = $('#cf-file').files[0];
     if (!f) return;

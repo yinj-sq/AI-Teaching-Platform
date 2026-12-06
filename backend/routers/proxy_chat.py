@@ -319,6 +319,8 @@ async def chat_completions(request: Request, database=Depends(get_db)):
         if not model_id:
             raise HTTPException(400, "缺少 model 字段")
         model_config = await _check_model(database, model_id)
+        # V6.0：实际发给上游的模型名（同名模型跨厂商时靠 model_id 别名区分）
+        upstream_mid = str(model_config.get("upstream_model_id") or model_id)
         if not upstream_api_key(model_config):
             raise HTTPException(503, "尚未配置上游 API Key，请老师登录管理后台的系统配置填写后再使用 AI")
         messages = body.get("messages", [])
@@ -495,7 +497,7 @@ async def chat_completions(request: Request, database=Depends(get_db)):
             except (TypeError, ValueError):
                 model_max_tokens = None
         body = {
-            "model": model_id,
+            "model": upstream_mid,
             "max_tokens": (
                 orig_max_tokens
                 if orig_max_tokens is not None
@@ -515,7 +517,10 @@ async def chat_completions(request: Request, database=Depends(get_db)):
             _inject_claude_code_system(body)
     elif proto == "openai_responses":
         # V5.3：OpenAI Responses API——请求体转换为 input/instructions 形状
-        body = _to_responses_body(body, messages, model_id, model_config, is_stream)
+        body = _to_responses_body(body, messages, upstream_mid, model_config, is_stream)
+    else:
+        # V6.0：OpenAI 兼容协议原样转发，仅替换为上游真实模型名
+        body["model"] = upstream_mid
 
     async def stream_gen():
         request_failed = False

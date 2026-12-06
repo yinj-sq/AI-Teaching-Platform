@@ -34,6 +34,7 @@ def _to_out(m: dict) -> dict:
     return {
         "id": str(m.get("_id", "")),
         "model_id": m.get("model_id", ""),
+        "upstream_model_id": m.get("upstream_model_id") or "",
         "model_name": m.get("model_name", ""),
         "provider": m.get("provider", ""),
         "model_type": m.get("model_type", ""),
@@ -66,6 +67,12 @@ def _validate_model_body(body: ModelIn) -> None:
     # （如 " agnes-image-2.1-flash" → 上游报 No available channel），
     # 创建/更新时强制去除首尾空白。
     body.model_id = body.model_id.strip()
+    # V6.0：上游模型 ID 可空（空=与 model_id 相同）；有值时去除首尾空白，
+    # 允许不同厂商复用同一上游模型名，平台内靠 model_id 唯一别名区分。
+    if body.upstream_model_id is not None:
+        body.upstream_model_id = body.upstream_model_id.strip() or None
+        if body.upstream_model_id and "*" in body.upstream_model_id:
+            raise HTTPException(400, "上游模型 ID 不能包含 * 字符")
     # 修复（P2）：model_id 含 * 时缓存失效会把它当通配符——invalidate 对含 *
     # 的 key 走正则匹配（cache.py），"model:{a*b}" 会连带失效形如 model:aXb
     # 的其他模型缓存（甚至全量），且失效语义不可控。创建/更新一律拒绝；
@@ -149,6 +156,7 @@ def create_model(body: ModelIn, database=Depends(get_db), _=Depends(get_current_
         raise HTTPException(400, f"模型 ID「{body.model_id}」已存在")
     m = {
         "model_id": body.model_id,
+        "upstream_model_id": body.upstream_model_id,
         "model_name": body.model_name,
         "provider": body.provider,
         "model_type": body.model_type,
@@ -188,6 +196,7 @@ def update_model(mid: str, body: ModelIn, database=Depends(get_db), _=Depends(ge
     # 含掩码特征（****）的回传值视为"未修改"，保留数据库中的原密钥。
     upd = {
         "model_id": body.model_id,
+        "upstream_model_id": body.upstream_model_id,
         "model_name": body.model_name,
         "provider": body.provider,
         "model_type": body.model_type,
@@ -391,6 +400,8 @@ async def test_model(mid: str, database=Depends(get_db), _=Depends(get_current_a
         raise HTTPException(400, "连通性测试仅支持对话/编程/图像模型；视频/音频模型请在学生端实际生成验证")
     _is_image = _mtype == "image"
 
+    _test_mid = m.get("upstream_model_id") or m["model_id"]
+
     async def _try(fmt: str, enable_1m: bool | None = None) -> dict:
         cfg = {**m, "api_format": fmt}
         if enable_1m is not None:
@@ -406,9 +417,9 @@ async def test_model(mid: str, database=Depends(get_db), _=Depends(get_current_a
         # Responses 协议），测试此前按声明格式发错请求体，误报失败
         proto = effective_chat_protocol(url, fmt)
         if proto == "openai_responses":
-            body = {"model": m["model_id"], "input": "ping", "max_output_tokens": 16}
+            body = {"model": _test_mid, "input": "ping", "max_output_tokens": 16}
         else:
-            body = {"model": m["model_id"], "max_tokens": 8, "messages": [{"role": "user", "content": "ping"}]}
+            body = {"model": _test_mid, "max_tokens": 8, "messages": [{"role": "user", "content": "ping"}]}
         # V5.1.1 审查修复（P3）：与真实请求路径一致——claude_code 渠道的 Anthropic
         # 请求在 proxy_chat / 透传中都会注入 Claude Code 首段 system 声明；测试
         # 不注入会让仅放行 Claude Code 的中转站误报"不可用"
@@ -477,7 +488,7 @@ async def test_model(mid: str, database=Depends(get_db), _=Depends(get_current_a
         except HTTPException as e:
             return {"format": fmt, "ok": False, "status": e.status_code,
                     "kind": "other", "detail": str(e.detail), "url": ""}
-        body = {"model": m["model_id"], "prompt": "ping", "size": "1024x1024", "n": 1}
+        body = {"model": m.get("upstream_model_id") or m["model_id"], "prompt": "ping", "size": "1024x1024", "n": 1}
         t0 = _t2.monotonic()
         try:
             client = _get_shared_client(20.0)

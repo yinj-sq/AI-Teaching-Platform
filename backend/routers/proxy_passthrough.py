@@ -370,6 +370,10 @@ async def _passthrough(request: Request, database, kind: str):
         if kind == "messages" and not isinstance(body.get("messages"), list):
             raise HTTPException(400, "messages 必须为列表")
         model_config = await _check_model(database, model_id)
+        # V6.0：同名模型跨厂商时，平台内 model_id 为别名，上游用真实模型名
+        _upstream_mid = str(model_config.get("upstream_model_id") or model_id)
+        if body.get("model") != _upstream_mid:
+            body["model"] = _upstream_mid
         if not upstream_api_key(model_config):
             raise HTTPException(503, "尚未配置上游 API Key，请老师登录管理后台的系统配置填写后再使用 AI")
     except HTTPException as e:

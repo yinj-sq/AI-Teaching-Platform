@@ -20,11 +20,15 @@ resolution / duration），本模块按模型的 api_format 翻译为各家协�
   grok_image    xAI Grok 图像（OpenAI Images 兼容：仅 url 格式、无 size、n≤10）
 视频 api_format：
   agnes_video   Agnes Video（原有逻辑，/v1/videos + /agnesapi 轮询）
+  agnes_video_25 Agnes Video 2.5 / 2.5 Flash（/v1/videos → /agnesapi?video_id=…
+                &model_name=… 轮询，seconds 4–12、size 720P/1080P/1K/2K）
   openai_video  OpenAI Sora 2（/v1/videos，成品经 /v1/videos/{id}/content 鉴权下载）
   kling         可灵（/v1/videos/text2video|image2video）
   seedance      火山方舟 Seedance（/api/v3/contents/generations/tasks）
   wan_video     阿里百炼 通义万相 Wan（DashScope video-synthesis 异步任务）
   minimax_video MiniMax 海螺 Hailuo（/v1/video_generation → 查询 → 文件下载地址）
+  minimax_video_v2 MiniMax H3 视频 V2（/v2/video_generation，多模态 content[]，
+                768P/2K、4–15s；查询 /v2/query/video_generation/{task_id}）
   veo           Google Veo（predictLongRunning 长任务，成品经鉴权下载）
 """
 import asyncio
@@ -42,7 +46,8 @@ from services.audio_adapters import AUDIO_FORMATS
 
 IMAGE_FORMATS = ("openai", "agnes_image", "seedream", "qwen_image", "gemini_image",
                  "chat_image", "grok_image")
-VIDEO_FORMATS = ("agnes_video", "openai_video", "kling", "seedance", "wan_video", "minimax_video", "veo")
+VIDEO_FORMATS = ("agnes_video", "agnes_video_25", "openai_video", "kling", "seedance",
+                 "wan_video", "minimax_video", "minimax_video_v2", "veo")
 SUPPORTED_API_FORMATS = tuple(dict.fromkeys(
     ("openai", "anthropic", "openai_responses", "minimax_music")
     + IMAGE_FORMATS + VIDEO_FORMATS + AUDIO_FORMATS))
@@ -57,6 +62,8 @@ def infer_media_format(model_id: str, model_type: str) -> str | None:
     """按模型 ID 推断媒体协议（模型同步时用；None=保持默认 openai）。"""
     mid = (model_id or "").lower()
     if model_type == "video":
+        if "agnes-video-2.5" in mid or "agnes-video-25" in mid:
+            return "agnes_video_25"
         if "sora" in mid:
             return "openai_video"
         if "kling" in mid:
@@ -65,6 +72,8 @@ def infer_media_format(model_id: str, model_type: str) -> str | None:
             return "seedance"
         if mid.startswith("wan") or "wanx" in mid:
             return "wan_video"
+        if "minimax-h3" in mid and "image" not in mid:
+            return "minimax_video_v2"
         if "hailuo" in mid or ("minimax" in mid and "video" in mid):
             return "minimax_video"
         if "veo" in mid:
@@ -548,10 +557,30 @@ async def generate_image(fmt: str, client, base: str, images_url: str, headers: 
     payload["prompt"] = prompt
     low = model.lower()
     if fmt == "agnes_image" or "agnes" in low:
+        _extra = payload.get("extra_body") if isinstance(payload.get("extra_body"), dict) else {}
         resp_fmt = payload.pop("response_format", None)
         if resp_fmt:
-            payload.setdefault("extra_body", {})["response_format"] = resp_fmt
-        payload.setdefault("size", "1024x1024")
+            _extra["response_format"] = resp_fmt
+        if ref_image:
+            _imgs = _extra.get("image") if isinstance(_extra.get("image"), list) else []
+            if ref_image not in _imgs:
+                _imgs.append(ref_image)
+            _extra["image"] = _imgs
+            payload.pop("image_url", None)
+            payload.pop("image", None)
+        _size = str(payload.get("size") or "1024x1024")
+        if "x" in _size.lower():
+            _w, _h = _parse_size(_size)
+            _max_edge = max(_w, _h)
+            payload["size"] = "4K" if _max_edge >= 3000 else "3K" if _max_edge >= 2000 \
+                else "2K" if _max_edge >= 1400 else "1K"
+            _extra.setdefault("ratio", aspect_of(_size))
+        else:
+            payload.setdefault("size", "1K")
+            if payload.get("aspect_ratio"):
+                _extra.setdefault("ratio", str(payload.pop("aspect_ratio")))
+        if _extra:
+            payload["extra_body"] = _extra
     elif "gpt-image" in low:
         payload.pop("response_format", None)  # gpt-image 始终返回 b64_json，传该参数报错
         payload["size"] = _gpt_image_size(size)
@@ -587,7 +616,7 @@ def _duration(body: dict, default: int = 5) -> int:
 
 def _resolution(body: dict) -> str:
     r = str(body.get("resolution") or "720p").lower()
-    return r if r in ("480p", "720p", "768p", "1080p") else "720p"
+    return r if r in ("480p", "720p", "768p", "1080p", "1k", "2k") else "720p"
 
 
 def encode_task(kind: str, raw: str) -> str:
@@ -682,6 +711,38 @@ async def create_video(fmt: str, client, base: str, headers: dict, body: dict,
         br = (data or {}).get("base_resp") if isinstance(data, dict) else None
         if isinstance(br, dict) and br.get("status_code", 0) != 0:
             raise HTTPException(400, _redact(str(br.get("status_msg") or "")) or "视频任务创建失败")
+    elif fmt == "minimax_video_v2":
+        # MiniMax H3 视频 V2：/v2/video_generation（多模态 content[]，768P/2K，4–15s）
+        url = create_url or (_root(base, ("/v2/video_generation", "/v2", "/v1")) + "/v2/video_generation")
+        content: list[dict] = [{"type": "text", "text": prompt}]
+        if image:
+            content.append({"type": "image_url", "image_url": {"url": image}, "role": "first_frame"})
+        v2_res = {"480p": "480P", "720p": "768P", "768p": "768P",
+                  "1080p": "768P", "1k": "768P", "2k": "2K"}.get(res, "768P")
+        payload = {"model": model, "content": content,
+                   "resolution": v2_res, "duration": max(4, min(dur, 15)),
+                   "ratio": aspect, "generate_audio": True}
+        st, data, text = await request_json(client, "POST", url, headers, payload)
+        task = ((data or {}).get("task_id") or (data or {}).get("id")) if isinstance(data, dict) else None
+        br = (data or {}).get("base_resp") if isinstance(data, dict) else None
+        if isinstance(br, dict) and br.get("status_code", 0) != 0:
+            raise HTTPException(400, _redact(str(br.get("status_msg") or "")) or "视频任务创建失败")
+    elif fmt == "agnes_video_25":
+        # Agnes Video 2.5 / 2.5 Flash：/v1/videos，seconds "4"–"12"
+        url = create_url or (_root(base, ("/videos", "/v1")) + "/v1/videos")
+        a_res = {"480p": "720P", "720p": "720P", "768p": "720P",
+                 "1080p": "1080P", "1k": "1K", "2k": "2K"}.get(res, "720P")
+        payload = {"model": model, "prompt": prompt,
+                   "seconds": str(max(4, min(dur, 12))),
+                   "mode": "keyframe" if image else "text",
+                   "size": a_res, "aspect_ratio": aspect}
+        if image:
+            payload["first_frame"] = image
+        if neg:
+            payload["prompt"] = f"{prompt}\n\n避免出现：{neg}"
+        st, data, text = await request_json(client, "POST", url, headers, payload)
+        task = ((data or {}).get("video_id") or (data or {}).get("task_id")
+                or (data or {}).get("id")) if isinstance(data, dict) else None
     elif fmt == "veo":
         root = _root(base, ("/v1beta", "/v1"))
         url = create_url or f"{root}/v1beta/models/{quote(model, safe='')}:predictLongRunning"
@@ -779,6 +840,39 @@ async def poll_video(fmt: str, client, base: str, headers: dict, task_id: str, m
             out.update(status="failed", error=_err_text(d, "视频生成失败"))
         else:
             out["progress"] = {"Queueing": 10, "Preparing": 20, "Processing": 60}.get(s, 30)
+    elif fmt == "minimax_video_v2":
+        # 响应形态取决于创建时的 response_format：task 包一层或平铺
+        root = _root(base, ("/v2/video_generation", "/v2", "/v1"))
+        st, data, text = await request_json(
+            client, "GET", f"{root}/v2/query/video_generation/{quote(raw)}", headers)
+        d = data or {}
+        task = d.get("task") if isinstance(d.get("task"), dict) else d
+        s = str(task.get("status", "")).lower()
+        if s in ("succeeded", "success", "completed"):
+            out.update(status="completed", progress=100,
+                       video_url=((task.get("content") or {}).get("url") or ""))
+        elif s in ("failed", "cancelled", "expired"):
+            out.update(status="failed", error=_err_text(task, "视频生成失败"))
+        else:
+            out["progress"] = {"queued": 10, "processing": 60, "running": 60}.get(s, 30)
+    elif fmt == "agnes_video_25":
+        # Agnes Video 2.5：GET /agnesapi?video_id=…&model_name=…
+        root = _root(base, ("/videos", "/v1"))
+        st, data, text = await request_json(
+            client, "GET",
+            f"{root}/agnesapi?video_id={quote(raw, safe='')}&model_name={quote(model, safe='')}",
+            headers)
+        d = data or {}
+        s = str(d.get("status", "")).lower()
+        if s in ("completed", "succeeded", "success"):
+            out.update(status="completed", progress=100, video_url=str(d.get("url") or ""))
+        elif s in ("failed", "error", "cancelled"):
+            out.update(status="failed", error=_err_text(d, "视频生成失败"))
+        else:
+            try:
+                out["progress"] = int(d.get("progress") or 0)
+            except (TypeError, ValueError):
+                out["progress"] = 30
     elif fmt == "veo":
         # V5.3：完整 URL 模式下 base 为 .../v1beta/models/{model}:predictLongRunning，
         # 先剥模型路径再做版本前缀剥离

@@ -1,4 +1,4 @@
-# Windows 部署与使用指南（小白版）— AI Teaching Platform V5.3.0
+# Windows 部署与使用指南（小白版）— AI Teaching Platform V6.0.0
 
 这份文档假设你**完全没接触过服务器**。每个步骤都写成三件事：
 **做什么 → 具体怎么做 → 正常应该看到什么**。照着从上往下做即可。
@@ -45,7 +45,7 @@
 
 ### 2.2 运行安装包
 
-**做什么**：双击 `AI-Teaching-Platform-V5.3.0-Setup.exe`，一路点"下一步"。
+**做什么**：双击 `AI-Teaching-Platform-V6.0.0-Setup.exe`，一路点"下一步"。
 
 **正常应该看到**：进度条走完，安装到 `C:\AITP`（默认路径，不建议改）。
 
@@ -123,29 +123,68 @@
 
 **做什么**：后台左侧「模型管理」。路上有三种拿到模型的方式，任选：
 
-1. **手动添加**：点「添加模型」，填模型 ID（如 `deepseek-chat`）和显示名称
+1. **手动添加**：点「添加模型」，填模型 ID（如 `deepseek-flash`）和显示名称
 2. **自动同步**：点「同步模型」，平台会从你的 Base URL 拉取该服务商支持的模型列表
 3. **每条都测**：点模型行上的「测试」按钮，平台会发一条极短请求验证通不通
 
 **正常现象**：⭐ **新加进来的模型默认是"停用"状态**——勾选它，点「批量启用」，
 学生端的下拉框里才会出现它。
 
+> **2026 年 12 月主流模型速查**（模型 ID 会随服务商更新，以同步列表为准）：
+> - **DeepSeek**：`deepseek-flash`（1M 上下文、支持工具调用/图像理解）、`deepseek-v4-pro`；
+>   旧名 `deepseek-chat` 已不再是最新模型。OpenAI 地址 `https://api.deepseek.com/v1`，
+>   Anthropic 地址 `https://api.deepseek.com/anthropic`。
+> - **MiniMax**：`MiniMax-M4`、`MiniMax-M3.1-Flash`（语言）；`MiniMax-H3`（视频 V2）；
+>   `MiniMax-H3-Image`（图片）；`speech-2.8-hd`（语音合成）、`asr-1.0`（语音识别）。
+>   **新域名是 `https://api.minimax.cn/v1`**（国际站 `https://api.minimax.io/v1`），
+>   Anthropic 兼容地址 `https://api.minimax.cn/anthropic`。
+> - **Agnes AI**：`agnes-3.0-flash`、`agnes-3.0-pro`（语言）；`agnes-image-2.5-flash`（图像）；
+>   `agnes-video-2.5`、`agnes-video-2.5-flash`（视频）。国内站 Base URL
+>   `https://api.agnes-ai.cn/v1`，国际站 `https://apihub.agnes-ai.com/v1`。
+>
+> **工具调用（Tool Calls）**：DeepSeek V4、MiniMax M4/M3、Agnes 3.0 都支持函数调用。
+> 平台对 OpenAI 格式的 `tools` 字段原样转发；Claude Code / Codex 等客户端的工具流
+> 通过 `/v1/messages`、`/v1/responses` 原生透传，不需要额外开关。
+
 **协议格式怎么选（最常用的几种）**：
 
 | 你的模型 | 选哪项 |
 |---|---|
-| 普通对话模型（DeepSeek / 通义 / Kimi / GPT 等） | 「OpenAI 兼容格式」（默认，最常用） |
-| Claude 系列，或中转站说"仅限 Claude Code" | 「Anthropic 兼容格式」 |
+| 普通对话模型（DeepSeek / 通义 / Kimi / GPT / MiniMax / Agnes 等） | 「OpenAI 兼容格式」（默认，最常用） |
+| Claude 系列，或中转站说"仅限 Claude Code"；DeepSeek / MiniMax / Agnes 的 Anthropic 端点 | 「Anthropic 兼容格式」 |
 | 商汤 SenseNova 等 Responses 端点 | 「OpenAI Responses API」（见 3.4） |
-| 文生图（DALL·E / gpt-image / Nano Banana / Grok 等） | 图像类别下对应的厂商项 |
-| 生成视频（Sora / 可灵 / Seedance / 海螺 / Veo 等） | 视频类别下对应的厂商项 |
-| 语音识别 / 语音合成（腾讯 / 阿里 / 字节 / 讯飞） | 音频类别下对应的厂商项（见 3.5） |
+| 文生图（DALL·E / gpt-image / Nano Banana / Grok / MiniMax-H3-Image / Agnes Image 等） | 图像类别下对应的厂商项 |
+| 生成视频（Sora / 可灵 / Seedance / 海螺 / MiniMax H3 / Agnes Video 2.5 / Veo 等） | 视频类别下对应的厂商项 |
+| 语音识别 / 语音合成（腾讯 / 阿里 / 字节 / 讯飞 / MiniMax / DeepSeek） | 音频类别下对应的厂商项（见 3.5） |
 
 **中转站排障小抄**：测试失败时平台会自动换个协议再试一遍并给出建议文字；
 中转站提示"仅限 Claude Code / Codex 使用"或返回 403 时，编辑模型 →「客户端标识」选
 「Claude Code 专用渠道」或「Codex 专用渠道」即可。
 
-### 3.4 三个"疑难杂症"专用开关（V5.3.0 新增）
+### 3.3.1 两个厂商提供同名模型，怎么区分？（V6.0 新增）
+
+平台内「模型 ID」必须唯一，但**发给上游的模型名**可以和它不同，靠「上游模型 ID」解耦：
+
+| 字段 | 填什么 | 作用 |
+|---|---|---|
+| 模型 ID | 平台内唯一别名，如 `deepseek-v3@厂商A`、`deepseek-v3@厂商B` | 学生端选择、用量统计、缓存按它区分 |
+| 上游模型 ID | 厂商文档里的真实模型名，如 `deepseek-v3` | 实际发给上游 `model` 字段的值 |
+| 显示名称 | 学生看到的名称，如 `DeepSeek V3（厂商A）` | 建议带上厂商后缀，避免学生选错 |
+| 厂商 / 提供商 | `厂商A`、`厂商B` | 学生端模型卡片会显示厂商 |
+
+示例：两家厂商都提供 `deepseek-v3`：
+
+1. 第一条：模型 ID `deepseek-v3@A`，上游模型 ID `deepseek-v3`，显示名称 `DeepSeek V3（A 家）`；
+2. 第二条：模型 ID `deepseek-v3@B`，上游模型 ID `deepseek-v3`，显示名称 `DeepSeek V3（B 家）`；
+3. 各自在「API 配置」里填自己的 Base URL 和密钥，分别启用。
+
+学生端模型卡片会显示「显示名称 + 厂商 +（若与平台 ID 不同）上游模型名」，同名模型不再混淆。
+
+> 注意：自动同步按「模型 ID」去重。如果你要分别从两家厂商同步同名模型，请先把第一家的
+> 模型 ID 改成别名（如 `deepseek-v3@A`，上游模型 ID 填 `deepseek-v3`），再同步第二家；
+> 否则第二次同步会更新同一条记录，而不是新增一条。
+
+### 3.4 三个"疑难杂症"专用开关（V5.3 起支持）
 
 **① 商汤 SenseNova 等 Responses 全兼容端点**
 编辑模型：「API 协议格式」选 **OpenAI Responses API**，「自定义 Base URL」填
@@ -162,19 +201,30 @@
 勾选 **「完整URL」**，平台就原样使用、一个字不加。
 （搞不清就两种都试：先不勾测一次，不行再勾上测一次，看哪次「测试」通过。）
 
-### 3.5 语音识别 / 语音合成模型怎么配（V5.3.0 新增）
+### 3.5 语音识别 / 语音合成模型怎么配（V5.3 起支持，V6.0 增加 MiniMax / DeepSeek）
 
 在「模型管理」添加模型，模型类型选「音频」，协议格式选对应厂商（如「腾讯云一句话识别」
-「讯飞在线语音合成」）。**API Key 一栏填 JSON 格式的凭证**（复制下面模板，把点号换成真值）：
+「讯飞在线语音合成」「MiniMax 语音合成」「DeepSeek 语音合成」）。
+**腾讯/火山/讯飞需在 API Key 一栏填 JSON 格式的凭证**（复制下面模板，把点号换成真值）：
 
-| 厂商 | API Key 里填 |
-|---|---|
-| 腾讯云 | `{"secret_id":"AKID...","secret_key":"..."}` |
-| 火山引擎（字节） | `{"app_id":"...","access_token":"..."}` |
-| 讯飞 | `{"app_id":"...","api_key":"...","api_secret":"..."}` |
-| 阿里百炼 / OpenAI 兼容 | 直接填普通密钥（`sk-...` 那种） |
+| 厂商 | API Key 里填 | 自定义 Base URL |
+|---|---|---|
+| 腾讯云 | `{"secret_id":"AKID...","secret_key":"..."}` | 留空 |
+| 火山引擎（字节） | `{"app_id":"...","access_token":"..."}` | 留空 |
+| 讯飞 | `{"app_id":"...","api_key":"...","api_secret":"..."}` | 留空 |
+| 阿里百炼 / OpenAI 兼容 | 直接填普通密钥（`sk-...` 那种） | 留空或填服务商地址 |
+| MiniMax | 直接填 MiniMax API Key | `https://api.minimax.cn/v1` |
+| DeepSeek | 直接填 DeepSeek API Key | `https://api.deepseek.com` |
 
-「自定义 Base URL」**留空即可**（平台内置各厂商官方地址）。
+各厂商限制（平台会提前校验并给出中文提示）：
+
+| 协议 | 支持格式 | 大小/时长 |
+|---|---|---|
+| MiniMax 识别（asr-1.0） | wav/mp3/m4a/aac/flac/opus/ogg | ≤50MB、≤500 秒 |
+| MiniMax 合成（speech-2.8-hd） | mp3/wav/pcm | 单次文本 ≤5000 字符（平台限制） |
+| DeepSeek 识别 | 16 位 PCM WAV / Ogg Opus | ≤8MB、≤120 秒 |
+| DeepSeek 合成 | WAV / PCM（不支持 MP3） | 单次 ≤10000 计费字符 |
+
 学生端「音频」页会自动出现"上传录音识别"或"文字合成语音"的界面。
 
 ---
@@ -192,6 +242,8 @@
 - 「作业管理」→ 新建：设接收班级、截止时间、附件/模板 → 发布
 - 学生提交后，在「作业管理 → 提交」里：人工打分，或点「AI 评分」让 AI 先批一遍（批改用的模型可在面板里选）
 - 成绩支持 Excel 导出；填空题可按预设答案自动批改
+- **Python 出题不会写？** 打开 `docs/出题指南/Python出题指南.md`，里面有两类题型的写法说明；
+  也可以直接把 `docs/出题指南/Python样题导入包.zip` 导入作业管理，改一改就能用
 
 ### 4.3 考勤（按"轮次"记）
 
@@ -213,12 +265,15 @@
 | **登录管理** | 学生列表能看到在线/离线与登录 IP、机器名；「重置登录」可强制释放占用 |
 | **协作** | 「协作管理」可开关学生的实时协作编程 |
 
-### 4.5 内容过滤（本版本默认不拦截）
+### 4.5 内容过滤（默认不拦截；需要时自行开启）
 
-- 本版本默认的屏蔽词字典是**空规则**（不拦任何内容），学生提问不会被过滤。
-- 想开启拦截：后台「系统配置 → 屏蔽词字典」→ 上传自定义词表，**上传立即生效**；
-  支持两种文件：① 完整 JSON 字典（同目录结构即可）；② 简单的 TXT，**每行一个词**。
-- 随时点「恢复默认字典」回退。
+- 安装包默认使用**空规则字典**（不拦任何内容），学生提问不会被过滤。
+- 想开启拦截：后台「系统配置 → 🛡️ 屏蔽词字典」→ 先点 **「📄 下载 TXT 模板」**
+  或 **「📄 下载 JSON 模板」**，按模板填写词表 → 点「上传自定义字典」，**上传立即生效**；
+  支持两种文件：① 简单 TXT（每行一个词，`#` 开头为注释）；
+  ② 完整 JSON 字典（可分别设置对话/媒体规则、正则、提示语）。
+- 随时点「恢复默认字典」回退到"不拦截"状态。
+- 模板文件也在安装目录 `docs/屏蔽词字典模板.txt` 与 `docs/屏蔽词字典模板.json`。
 
 ---
 
@@ -437,9 +492,9 @@ icacls "deploy\.env" /inheritance:r /grant:r "*S-1-5-18:(R,W)" "*S-1-5-32-544:(R
 - 前端的对外地址以 `PUBLIC_BASE_URL` 为准，同源部署留空最安全；
 - 永远不要设置 `AITP_ALLOW_INSECURE_LAUNCH` 环境变量（那是跳过安全检查的后门，安装脚本都不会写它）。
 
-### 7.7 自检：我装的是不是 V5.3.0 最新版？
+### 7.7 自检：我装的是不是 V6.0.0 最新版？
 
-浏览器打开后台，看**页面最下方的页脚**应显示 `v5.3.0`；
+浏览器打开后台，看**页面最下方的页脚**应显示 `v6.0.0`；
 开发者还可以确认前端入口资源戳为 `20261017`（F12 → Network → 看 `app.js?v=20261017`）。
 注意：生产机上的 `C:\AITP` 和源码目录是两份东西，改了源码 ≠ 已完成部署，升级必须走 6.3 的流程。
 

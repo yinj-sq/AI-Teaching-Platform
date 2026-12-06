@@ -1,11 +1,11 @@
 ============================================================
-AI Teaching Platform V5.3.0 打包与验收指南
+AI Teaching Platform V6.0.0 打包与验收指南
 Copyright (c) 2026 YINJUN
 ============================================================
 
 一、pack 目录文件清单
 
-setup.nsi             NSIS 安装脚本，PRODUCT_VERSION=5.3.0
+setup.nsi             NSIS 安装脚本，PRODUCT_VERSION=6.0.0
 install.bat           手动初始化依赖、配置与随机密钥
 install-service.bat   注册/重建 Windows 后端服务（管理员权限）
 uninstall-service.bat 停止并删除 Windows 服务（管理员权限）
@@ -27,8 +27,8 @@ header.bmp            安装页头图片，150×57
    这会在临时目录和随机 aitp_test_* 数据库上跑全量回归、e2e 和浏览器测试。
    需本机 MongoDB、pytest、Playwright、系统 Edge；不调用真实付费上游。
    不要在 C:\AITP 或生产库上跑破坏性验收脚本。
-3. 确认 backend/main.py、frontend/app.js、setup.nsi 版本均为 5.3.0；
-   frontend/index.html 的资源戳统一为 20261017。
+3. 确认 backend/main.py、frontend/app.js、setup.nsi 版本均为 6.0.0；
+   frontend/index.html 的资源戳统一为 20261206a。
 4. 所有 .bat 必须保留 CRLF；含中文的 setup.nsi 保留 UTF-8 BOM。
    Unicode true 只选择 Unicode 安装器，不代替源文件的编码标记。
    回归测试拒绝 TAB/BEL 等意外控制字符，防 \timeout/\admin 被写坏。
@@ -41,8 +41,8 @@ header.bmp            安装页头图片，150×57
 安装 NSIS 3 后，在 pack 目录：
   makensis setup.nsi
 
-输出：AI-Teaching-Platform-V5.3.0-Setup.exe
-Windows 文件版本：5.3.0.0（PRODUCT_VERSION 只填三段，脚本拼接 .0）。
+输出：AI-Teaching-Platform-V6.0.0-Setup.exe
+Windows 文件版本：6.0.0.0（PRODUCT_VERSION 只填三段，脚本拼接 .0）。
 也可在 NSIS GUI 中选择 Compile NSIS Script。
 
 编译成功后记录 SHA-256；签名和投放到用户机器应另行审批。
@@ -74,8 +74,11 @@ setup.nsi 从项目根 File /r 收集运行代码、前端和 docs：
 - 自动生成 SECRET_KEY、ADMIN_PASSWORD、SANDBOX_AUTH、MONGO_ROOT_PASSWORD；
   仅对空值或模板占位符生成，不改已配置密钥。
 - 管理员凭据在 deploy/admin_credentials.txt；文件与 .env 权限应限制。
-- V5.3.0允许 MASTER_API_KEY 暂空：先注册/启动，再在管理后台系统配置填写
+- V5.3.0 起允许 MASTER_API_KEY 暂空：先注册/启动，再在管理后台系统配置填写
   上游密钥和地址。管理员/JWT等身份校验不放宽，AI请求在未配置时返回503。
+- V6.0.0：安装包默认屏蔽词规则为空（docs/屏蔽词字典(无过滤规则).txt）；
+  旧版完整字典 docs/屏蔽词字典.txt 已在 setup.nsi 排除，不随包分发；
+  docs/屏蔽词字典模板.txt / .json 随包提供，供用户自行制作词表。
 - 沙箱初始化实时输出步骤，每10秒提示进度，并记录到 logs/sandbox-setup.log；
   服务注册后检查HTTP健康，失败返回非零退出码，不再只凭RUNNING报成功。
 - 正式教学用 LocalSystem 后端服务；双击 start.bat 仅供试运行。
@@ -101,9 +104,12 @@ Compose 挂载宿主 frontend，会遮蔽镜像内的构建期预压缩；需要
 
 七、交付清单
 
-- AI-Teaching-Platform-V5.3.0-Setup.exe（在干净工作树重新编译并记录校验值）
+- AI-Teaching-Platform-V6.0.0-Setup.exe（在干净工作树重新编译并记录校验值）
 - docs/WINDOWS_DEPLOY.md 与 docs/信创_DEPLOY.md
 - README.md 与 docs/屏蔽词字典(无过滤规则).txt
+- docs/屏蔽词字典模板.txt 与 docs/屏蔽词字典模板.json（安装包默认无屏蔽词，
+  用户需要时在后台下载模板自行制作）
+- docs/出题指南/Python出题指南.md 与 docs/出题指南/Python样题导入包.zip
 - 对应 Git 提交及测试结果
 
 生产实例 C:\AITP 与源码目录彼此独立，不能把源码修改视为已部署。

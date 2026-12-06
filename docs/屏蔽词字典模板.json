@@ -1,0 +1,48 @@
+{
+  "meta": {
+    "name": "AI 教学平台屏蔽词字典模板（JSON 完整结构版）",
+    "version": "1.0.0",
+    "updated_at": "2026-12-06",
+    "scope": "把本文件改名为 custom_dict.json 并按需填写 categories 后，在管理后台「系统配置 → 屏蔽词字典 → 上传自定义字典」上传即可生效。平台默认无屏蔽词；上传后才会启用。"
+  },
+  "chat": {
+    "meta": {
+      "name": "聊天内容屏蔽词（学生聊天输入/输出、AI 批改评语）",
+      "version": "1.0.0"
+    },
+    "categories": [
+      {
+        "id": "custom-example",
+        "label": "自定义屏蔽词（示例，请修改或删除）",
+        "severity": "block",
+        "terms": [
+          "示例词（请替换成自己的屏蔽词）"
+        ],
+        "regex": [],
+        "wrongText": "该内容包含本平台禁止的词汇，请修改后重试。",
+        "okText": ""
+      }
+    ],
+    "bypass_detection_regex": []
+  },
+  "media": {
+    "meta": {
+      "name": "生图 / 视频 / 音乐提示词屏蔽词",
+      "version": "1.0.0"
+    },
+    "categories": [
+      {
+        "id": "custom-example",
+        "label": "自定义屏蔽词（示例，请修改或删除）",
+        "severity": "block",
+        "terms": [
+          "示例词（请替换成自己的屏蔽词）"
+        ],
+        "regex": [],
+        "wrongText": "该提示词包含本平台禁止的词汇，请修改后重试。",
+        "okText": ""
+      }
+    ],
+    "bypass_detection_regex": []
+  }
+}

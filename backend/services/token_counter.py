@@ -21,6 +21,8 @@ PRICING: Dict[str, tuple[float, float]] = {
     "claude-haiku-4-5":   (0.001, 0.005),
     "gemini-2.5-pro":     (0.00125, 0.005),
     "gemini-2.5-flash":   (0.0003, 0.0025),
+    "deepseek-flash":     (0.00028, 0.00113),
+    "deepseek-v4-pro":    (0.00127, 0.0038),
     "deepseek-chat":      (0.00027, 0.0011),
     "deepseek-r1":        (0.00055, 0.00219),
     "deepseek-coder-v3":  (0.00027, 0.0011),
@@ -30,7 +32,11 @@ PRICING: Dict[str, tuple[float, float]] = {
     "glm-4.6":            (0.0006, 0.0022),
     "glm-4.5-air":        (0.00014, 0.00043),
     "kimi-k2":            (0.0006, 0.0025),
+    "minimax-m4":         (0.0007, 0.0028),
+    "minimax-m3.1-flash": (0.00014, 0.00056),
     "minimax-m2":         (0.0003, 0.0012),
+    "agnes-3.0-flash":    (0.0, 0.0),
+    "agnes-3.0-pro":      (0.0001, 0.0003),
     "doubao-1.5-pro":     (0.0011, 0.0028),
 }
 DEFAULT_PRICE = (0.001, 0.003)
@@ -64,5 +70,6 @@ def estimate_messages_tokens(messages: List[Dict[str, Any]]) -> int:
 
 
 def calc_cost(model: str, prompt_tokens: int, completion_tokens: int) -> float:
-    p_in, p_out = PRICING.get(model, DEFAULT_PRICE)
+    key = str(model or "")
+    p_in, p_out = PRICING.get(key) or PRICING.get(key.lower(), DEFAULT_PRICE)
     return round(prompt_tokens / 1000 * p_in + completion_tokens / 1000 * p_out, 6)

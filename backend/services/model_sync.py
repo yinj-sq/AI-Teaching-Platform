@@ -1,5 +1,6 @@
 """模型同步服务：从聚合器 API 自动获取支持的模型列表。"""
 import json
+import re
 import httpx
 import logging
 from datetime import datetime
@@ -26,6 +27,9 @@ def _infer_provider(model_id: str) -> str:
     if any(kw in mid for kw in ("kimi", "moonshot", "月之暗面")):
         return "Moonshot"
     if "minimax" in mid:
+        return "MiniMax"
+    # MiniMax 语音模型 ID 不带厂商前缀（speech-2.8-hd / asr-1.0）
+    if re.match(r"^(speech-\d|asr-\d)", mid):
         return "MiniMax"
     if any(kw in mid for kw in ("doubao", "豆包", "bytedance")):
         return "ByteDance"
@@ -78,6 +82,8 @@ def _infer_provider(model_id: str) -> str:
     if any(kw in mid for kw in ("jd-", "jingdong", "京东")):
         return "JD"
     # 国外厂商
+    if "agnes" in mid:
+        return "Agnes"
     if any(kw in mid for kw in ("gpt", "o1-", "o3-", "o4-", "dall-e", "openai")):
         return "OpenAI"
     if "claude" in mid:
@@ -238,10 +244,12 @@ def _parse_model_list(data: dict) -> list[dict]:
         model_type = "chat"
         if any(kw in mid_lower for kw in ("embedding", "text-embedding")):
             model_type = "embedding"
-        elif any(kw in mid_lower for kw in ("tts", "whisper", "speech", "audio", "suno", "udio", "cosyvoice", "fishaudio")):
+        elif any(kw in mid_lower for kw in ("tts", "whisper", "speech", "audio", "suno", "udio",
+                                            "cosyvoice", "fishaudio", "asr", "t2a")):
             model_type = "audio"
         elif any(kw in mid_lower for kw in ("sora", "kling", "veo", "gen-3", "pika", "runway", "video",
-                                             "seedance", "hailuo", "wan2", "-t2v", "-i2v")):
+                                             "seedance", "hailuo", "wan2", "-t2v", "-i2v")) \
+                or ("minimax-h3" in mid_lower and "image" not in mid_lower):
             model_type = "video"
         elif any(kw in mid_lower for kw in ("dall-e", "diffusion", "midjourney", "flux", "cogview", "image",
                                              "stable-", "seedream", "wanx", "banana",
@@ -261,6 +269,16 @@ def _parse_model_list(data: dict) -> list[dict]:
         if model_type in ("image", "video"):
             from services.media_adapters import infer_media_format
             api_format = infer_media_format(model_id, model_type) or "openai"
+        elif model_type == "audio":
+            # MiniMax 原生语音走专用协议（/v1/speech_to_text、/v1/t2a_v2）
+            if provider == "MiniMax" and ("asr" in mid_lower or "speech_to_text" in mid_lower):
+                api_format = "minimax_asr"
+            elif provider == "MiniMax" and ("speech-" in mid_lower or "t2a" in mid_lower):
+                api_format = "minimax_tts"
+            elif any(kw in mid_lower for kw in ("whisper", "transcribe", "asr")):
+                api_format = "openai_asr"
+            elif any(kw in mid_lower for kw in ("tts", "speech", "cosyvoice", "audio")):
+                api_format = "openai_tts"
         max_tokens = None
         for token_key in ("max_tokens", "max_output_tokens", "output_token_limit"):
             raw_limit = item.get(token_key)

@@ -5,7 +5,9 @@ import logging
 import threading
 from datetime import datetime, timezone
 from collections import defaultdict, deque
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
+from fastapi.responses import Response
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 from config import settings, update_env, _is_template_placeholder
@@ -658,3 +660,27 @@ def content_filter_reset(_=Depends(get_current_admin)):
     status = remove_custom_dict()
     bump_dict_version()
     return {"ok": True, "message": "已恢复默认字典", "status": status}
+
+
+@router.get("/content-filter/template")
+def content_filter_template(fmt: str = "txt", _=Depends(get_current_admin)):
+    """V6.0：下载屏蔽词字典模板（txt 纯词表 / json 完整结构）。
+
+    平台默认使用「无过滤规则」字典；需要启用过滤的管理员可先下载模板，
+    按模板填写后在「系统配置 → 屏蔽词字典」上传，上传即生效。
+    """
+    _fmt = (fmt or "txt").lower()
+    if _fmt not in ("txt", "json"):
+        raise HTTPException(400, "模板格式仅支持 txt 或 json")
+    docs_dir = Path(__file__).resolve().parent.parent.parent / "docs"
+    path = docs_dir / f"屏蔽词字典模板.{_fmt}"
+    if not path.exists():
+        raise HTTPException(404, "模板文件不存在，请检查安装目录 docs/ 是否完整")
+    media = "text/plain; charset=utf-8" if _fmt == "txt" else "application/json; charset=utf-8"
+    filename = f"屏蔽词字典模板.{_fmt}"
+    from urllib.parse import quote as _quote
+    return Response(
+        content=path.read_text(encoding="utf-8"),
+        media_type=media,
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{_quote(filename)}"},
+    )

@@ -1113,6 +1113,17 @@ async def _rollback_daily_token_limit(database, day_key: str | None, tokens: int
     await _adjust_daily_token_limit(database, day_key, -tokens)
 
 
+def upstream_model_id(model_config: dict) -> str:
+    """实际发给上游的 model 字段（V6.0）。
+
+    平台内 model_id 是唯一别名（用于学生端选择、用量统计、缓存 key）；
+    不同厂商提供同名模型时，管理员可把 model_id 设为别名（如
+    `deepseek-v3@厂商A`），并在 upstream_model_id 填真实上游模型名
+    `deepseek-v3`。未配置 upstream_model_id 时与 model_id 相同（历史行为）。
+    """
+    return str(model_config.get("upstream_model_id") or model_config.get("model_id") or "")
+
+
 def _upstream_base_url(model_config: dict) -> str:
     """模型的上游 Base URL（自定义 api_url 优先，经 SSRF 校验；否则按类型取系统配置）。"""
     model_type = model_config.get("model_type", "chat")
@@ -1186,6 +1197,24 @@ def _resolve_upstream_url(model_config: dict) -> tuple[str, dict]:
                 url = f"{raw_url}/audio/speech"
             else:
                 url = f"{raw_url}/v1/audio/speech"
+        elif api_format in ("minimax_asr", "minimax_tts"):
+            # MiniMax 原生语音：/v1/speech_to_text 与 /v1/t2a_v2
+            _suffix = "/speech_to_text" if api_format == "minimax_asr" else "/t2a_v2"
+            if (urlparse(raw_url).path or "").rstrip("/").endswith(_suffix):
+                url = raw_url
+            elif raw_url.endswith(VERSION_PREFIXES):
+                url = f"{raw_url}{_suffix}"
+            else:
+                url = f"{raw_url}/v1{_suffix}"
+        elif api_format in ("deepseek_asr", "deepseek_tts"):
+            # DeepSeek 工具 API：/v1/tools/asr 与 /v1/tools/tts
+            _suffix = "/tools/asr" if api_format == "deepseek_asr" else "/tools/tts"
+            if (urlparse(raw_url).path or "").rstrip("/").endswith(_suffix):
+                url = raw_url
+            elif raw_url.endswith(VERSION_PREFIXES):
+                url = f"{raw_url}{_suffix}"
+            else:
+                url = f"{raw_url}/v1{_suffix}"
         elif api_format.endswith(("_asr", "_tts")):
             url = raw_url
         # MiniMax Music: /v1/music_generation 或 /music_cover_preprocess（翻唱预处理）

@@ -6,6 +6,10 @@
 
 本模块按模型的 api_format 翻译到各厂商协议：
   openai_asr / openai_tts   OpenAI 兼容端点（Bearer 鉴权，通话由调用方解析 URL）
+  minimax_asr               MiniMax 语音识别 /v1/speech_to_text（multipart，model=asr-1.0）
+  minimax_tts               MiniMax 语音合成 /v1/t2a_v2（speech-2.8-hd 等，返回 hex 音频）
+  deepseek_asr              DeepSeek 语音识别 /v1/tools/asr（multipart，WAV/Opus）
+  deepseek_tts              DeepSeek 语音合成 /v1/tools/tts（整段返回 WAV/PCM）
   tencent_asr               腾讯云一句话识别 SentenceRecognition（TC3-HMAC-SHA256 签名）
   tencent_tts               腾讯云语音合成 TextToVoice（返回 base64 音频，长文本分段拼接）
   ali_asr                   阿里百炼 Qwen-ASR（DashScope multimodal 同步接口，base64 音频）
@@ -15,7 +19,7 @@
   iflytek_asr / iflytek_tts 讯飞 WebSocket（HMAC-SHA256 签名 URL；依赖 websockets 包）
 
 凭证（model_configs.api_key）兼容两种形态：
-  纯 token 字符串：openai_* / ali_* / volc_*（{"token": ...}）
+  纯 token 字符串：openai_* / minimax_* / deepseek_* / ali_* / volc_*（{"token": ...}）
   JSON 字符串：腾讯 {"secret_id","secret_key"}；
               讯飞 {"app_id","api_key","api_secret"}；
               火山 {"app_id","access_token"}（可选 "cluster"）
@@ -41,12 +45,18 @@ from fastapi import HTTPException
 
 logger = logging.getLogger("audio_adapters")
 
-AUDIO_ASR_FORMATS = ("openai_asr", "tencent_asr", "ali_asr", "volc_asr", "iflytek_asr")
-AUDIO_TTS_FORMATS = ("openai_tts", "tencent_tts", "ali_tts", "volc_tts", "iflytek_tts")
+AUDIO_ASR_FORMATS = ("openai_asr", "minimax_asr", "deepseek_asr",
+                     "tencent_asr", "ali_asr", "volc_asr", "iflytek_asr")
+AUDIO_TTS_FORMATS = ("openai_tts", "minimax_tts", "deepseek_tts",
+                     "tencent_tts", "ali_tts", "volc_tts", "iflytek_tts")
 AUDIO_FORMATS = AUDIO_ASR_FORMATS + AUDIO_TTS_FORMATS
 
 # 厂商格式的默认端点（api_url 留空时使用；openai_* 由调用方按系统 Base URL 解析）
 DEFAULT_ENDPOINTS: dict[str, str] = {
+    "minimax_asr": "https://api.minimax.cn/v1/speech_to_text",
+    "minimax_tts": "https://api.minimax.cn/v1/t2a_v2",
+    "deepseek_asr": "https://api.deepseek.com/v1/tools/asr",
+    "deepseek_tts": "https://api.deepseek.com/v1/tools/tts",
     "tencent_asr": "https://asr.tencentcloudapi.com",
     "tencent_tts": "https://tts.tencentcloudapi.com",
     "volc_asr": "https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash",
@@ -273,6 +283,108 @@ async def _tencent_synthesize(client, endpoint, creds, text, voice, audio_format
             raise HTTPException(502, "腾讯云语音合成未返回音频数据")
         parts.append(base64.b64decode(audio_b64))
     return b"".join(parts), _TTS_MIME.get(codec, "audio/mpeg")
+
+
+# ── MiniMax 语音（OpenAI 形状 + Bearer 鉴权）────────────────────────────
+
+async def _minimax_transcribe(client, endpoint, headers, audio_bytes, filename, language, model) -> dict:
+    """MiniMax ASR：POST /v1/speech_to_text（multipart，model 默认 asr-1.0）。
+
+    语言通过 language 请求头传入（BCP-47），留空则自动识别混合语言。
+    响应 {"text": "...", "duration": ...}。
+    """
+    request_json, _err_text, _upstream_fail, _redact = _helpers()
+    fh = {k: v for k, v in (headers or {}).items() if k.lower() != "content-type"}
+    if language:
+        fh["language"] = str(language)
+    req = client.build_request(
+        "POST", endpoint, headers=fh,
+        files={"file": (filename or "audio.wav", audio_bytes, "application/octet-stream")},
+        data={"model": model or "asr-1.0"},
+    )
+    resp, raw = await _send_limited(client, req, 20 * 1024 * 1024)
+    text = raw.decode("utf-8", "replace")
+    try:
+        data = json.loads(text) if raw else None
+    except json.JSONDecodeError:
+        data = None
+    if resp.status_code >= 400 or not isinstance(data, dict):
+        raise HTTPException(resp.status_code if resp.status_code >= 400 else 502,
+                            _redact(_err_text(data, text[:300])))
+    return {"text": str(data.get("text") or "")}
+
+
+async def _minimax_synthesize(client, endpoint, headers, text, voice, audio_format, model) -> tuple[bytes, str]:
+    """MiniMax TTS：POST /v1/t2a_v2，响应 data.audio 为 hex 编码音频。"""
+    request_json, _err_text, _upstream_fail, _redact = _helpers()
+    codec = (audio_format or "mp3").lower()
+    if codec not in ("mp3", "wav", "pcm", "flac"):
+        codec = "mp3"
+    payload = {
+        "model": model or "speech-2.8-hd",
+        "text": text,
+        "stream": False,
+        "voice_setting": {"voice_id": voice or "male-qn-qingse", "speed": 1, "vol": 1, "pitch": 0},
+        "audio_setting": {"sample_rate": 32000, "format": codec, "channel": 1},
+    }
+    st, data, raw_text = await request_json(client, "POST", endpoint, headers, payload)
+    if st >= 400 or not isinstance(data, dict):
+        raise _upstream_fail(st if st >= 400 else 502, data, raw_text)
+    br = data.get("base_resp") or {}
+    if br.get("status_code", 0) != 0:
+        raise HTTPException(400, _redact(str(br.get("status_msg") or "MiniMax 语音合成失败")))
+    audio_hex = (data.get("data") or {}).get("audio") or ""
+    if not isinstance(audio_hex, str) or not audio_hex:
+        raise HTTPException(502, "MiniMax 语音合成未返回音频数据")
+    try:
+        audio = bytes.fromhex(audio_hex)
+    except ValueError:
+        raise HTTPException(502, "MiniMax 语音合成返回的音频编码异常")
+    fmt = str(((data.get("extra_info") or {}).get("audio_format") or codec)).lower()
+    return audio, _TTS_MIME.get(fmt, "audio/mpeg")
+
+
+# ── DeepSeek 语音工具（/v1/tools/asr 与 /v1/tools/tts）────────────────────
+
+async def _deepseek_transcribe(client, endpoint, headers, audio_bytes, filename, language) -> dict:
+    """DeepSeek ASR：POST /v1/tools/asr（multipart）。
+
+    仅支持 16 位 PCM WAV 或 Ogg Opus，单文件 ≤8MiB、时长 ≤120 秒。
+    """
+    request_json, _err_text, _upstream_fail, _redact = _helpers()
+    fmt = _audio_fmt_of(filename)
+    if fmt not in ("wav", "ogg", "opus"):
+        raise HTTPException(400, "DeepSeek 语音识别仅支持 16 位 PCM WAV 或 Ogg Opus 格式，请转换后再上传")
+    if len(audio_bytes) > 8 * 1024 * 1024:
+        raise HTTPException(400, "DeepSeek 语音识别单文件不能超过 8MB（约 120 秒以内）")
+    fh = {k: v for k, v in (headers or {}).items() if k.lower() != "content-type"}
+    req = client.build_request(
+        "POST", endpoint, headers=fh,
+        files={"file": (filename or "audio.wav", audio_bytes, "application/octet-stream")},
+    )
+    resp, raw = await _send_limited(client, req, 20 * 1024 * 1024)
+    text = raw.decode("utf-8", "replace")
+    try:
+        data = json.loads(text) if raw else None
+    except json.JSONDecodeError:
+        data = None
+    if resp.status_code >= 400 or not isinstance(data, dict):
+        raise HTTPException(resp.status_code if resp.status_code >= 400 else 502,
+                            _redact(_err_text(data, text[:300])))
+    return {"text": str(data.get("text") or "")}
+
+
+async def _deepseek_synthesize(client, endpoint, headers, text, voice, audio_format) -> tuple[bytes, str]:
+    """DeepSeek TTS：POST /v1/tools/tts，整段返回 WAV（默认）或 24kHz PCM。"""
+    codec = "pcm" if (audio_format or "").lower() == "pcm" else "wav"
+    payload = {"text": text, "voice_id": voice or "stella", "format": codec}
+    req = client.build_request("POST", endpoint, json=payload, headers=headers)
+    resp, raw = await _send_limited(client, req, 30 * 1024 * 1024)
+    if resp.status_code >= 400:
+        _, _err_text, _upstream_fail, _redact = _helpers()
+        raise HTTPException(resp.status_code, _redact(raw.decode("utf-8", "replace")[:300]) or "DeepSeek 语音合成失败")
+    mime = "audio/pcm" if codec == "pcm" else "audio/wav"
+    return raw, mime
 
 
 # ── 阿里百炼 DashScope（Qwen-ASR / CosyVoice）────────────────────────────
@@ -610,6 +722,10 @@ async def transcribe(fmt: str, client, endpoint: str, headers: dict, creds: dict
         if not isinstance(obj, dict):
             raise HTTPException(502, "上游返回的数据格式异常")
         return {"text": str(obj.get("text") or "")}
+    if fmt == "minimax_asr":
+        return await _minimax_transcribe(client, endpoint, headers, audio_bytes, filename, language, model)
+    if fmt == "deepseek_asr":
+        return await _deepseek_transcribe(client, endpoint, headers, audio_bytes, filename, language)
     if fmt == "tencent_asr":
         return await _tencent_transcribe(client, endpoint, creds, audio_bytes, filename, language)
     if fmt == "ali_asr":
@@ -641,6 +757,10 @@ async def synthesize(fmt: str, client, endpoint: str, headers: dict, creds: dict
                                 _redact(raw.decode("utf-8", "replace")[:300]) or "上游语音合成失败")
         mime = (resp.headers.get("content-type") or "audio/mpeg").split(";")[0]
         return raw, mime
+    if fmt == "minimax_tts":
+        return await _minimax_synthesize(client, endpoint, headers, text, voice, audio_format, model)
+    if fmt == "deepseek_tts":
+        return await _deepseek_synthesize(client, endpoint, headers, text, voice, audio_format)
     if fmt == "tencent_tts":
         return await _tencent_synthesize(client, endpoint, creds, text, voice, audio_format)
     if fmt == "ali_tts":

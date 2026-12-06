@@ -117,6 +117,9 @@ async def image_generations(request: Request, database=Depends(get_db)):
         if not model_id:
             raise HTTPException(400, "缺少 model 字段")
         model_config = await _check_model(database, model_id)
+        # V6.0：同名模型跨厂商时，上游使用真实模型名（平台内 model_id 为别名）
+        _upstream_mid = str(model_config.get("upstream_model_id") or model_id)
+        body["model"] = _upstream_mid
         if not upstream_api_key(model_config):
             raise HTTPException(503, "尚未配置上游 API Key，请老师登录管理后台的系统配置填写后再使用 AI")
     except HTTPException:
@@ -203,18 +206,44 @@ async def image_generations(request: Request, database=Depends(get_db)):
     api_format = model_config.get("api_format", "openai")
     upstream_body = dict(body)
     upstream_body.pop("negative_prompt", None)  # OpenAI Images 协议无该字段（适配器按需使用）
-    _low_mid = model_id.lower()
+    _low_mid = _upstream_mid.lower()
 
-    # Agnes Image 格式：将顶层 response_format 移入 extra_body
+    # Agnes Image 格式：response_format 移入 extra_body；参考图放 extra_body.image；
+    # 尺寸按 1K/2K/3K/4K 档位 + ratio 表达（Image 2.x / 2.5 统一协议）
     if api_format == "agnes_image" or "agnes" in _low_mid:
+        from services.media_adapters import aspect_of, _parse_size
+        _extra = upstream_body.get("extra_body")
+        if not isinstance(_extra, dict):
+            _extra = {}
         resp_fmt = upstream_body.pop("response_format", None)
         if resp_fmt:
-            if "extra_body" not in upstream_body:
-                upstream_body["extra_body"] = {}
-            upstream_body["extra_body"]["response_format"] = resp_fmt
-        # 确保 size 字段存在（Agnes 必填）
-        if "size" not in upstream_body:
-            upstream_body["size"] = "1024x1024"
+            _extra["response_format"] = resp_fmt
+        # 参考图（前端传 image_url；image 键向后兼容）→ extra_body.image 数组
+        _ref = ""
+        for _rk in ("image_url", "image"):
+            _rv = upstream_body.pop(_rk, None)
+            if isinstance(_rv, str) and _rv:
+                _ref = _rv
+        if _ref:
+            _imgs = _extra.get("image") if isinstance(_extra.get("image"), list) else []
+            if _ref not in _imgs:
+                _imgs.append(_ref)
+            _extra["image"] = _imgs
+        # 尺寸：WxH → 档位（按最大边归档）+ ratio；已为档位时补齐 ratio
+        _size = str(upstream_body.get("size") or "1024x1024")
+        if "x" in _size.lower():
+            _w, _h = _parse_size(_size)
+            _max_edge = max(_w, _h)
+            _tier = "4K" if _max_edge >= 3000 else "3K" if _max_edge >= 2000 \
+                else "2K" if _max_edge >= 1400 else "1K"
+            upstream_body["size"] = _tier
+            _extra.setdefault("ratio", aspect_of(_size))
+        else:
+            upstream_body.setdefault("size", "1K")
+            if upstream_body.get("aspect_ratio"):
+                _extra.setdefault("ratio", str(upstream_body.pop("aspect_ratio")))
+        if _extra:
+            upstream_body["extra_body"] = _extra
     elif "gpt-image" in _low_mid:
         # V5.1：gpt-image 系列始终返回 b64_json，传 response_format 报 Unknown parameter；
         # 尺寸仅支持 1024x1024 / 1536x1024 / 1024x1536
@@ -493,6 +522,9 @@ async def video_generations(request: Request, database=Depends(get_db)):
         if not model_id:
             raise HTTPException(400, "缺少 model 字段")
         model_config = await _check_model(database, model_id)
+        # V6.0：同名模型跨厂商时，上游使用真实模型名（平台内 model_id 为别名）
+        _upstream_mid = str(model_config.get("upstream_model_id") or model_id)
+        body["model"] = _upstream_mid
         if not upstream_api_key(model_config):
             raise HTTPException(503, "尚未配置上游 API Key，请老师登录管理后台的系统配置填写后再使用 AI")
     except HTTPException:
@@ -570,7 +602,7 @@ async def video_generations(request: Request, database=Depends(get_db)):
 
     # 构建上游请求体
     upstream_body = {
-        "model": model_id,
+        "model": _upstream_mid,
         "prompt": prompt_text,
     }
     # 可选参数
@@ -1023,6 +1055,9 @@ async def music_generation(request: Request, database=Depends(get_db)):
         if not model_id:
             raise HTTPException(400, "缺少 model 字段")
         model_config = await _check_model(database, model_id)
+        # V6.0：同名模型跨厂商时，上游使用真实模型名（平台内 model_id 为别名）
+        _upstream_mid = str(model_config.get("upstream_model_id") or model_id)
+        body["model"] = _upstream_mid
         if not upstream_api_key(model_config):
             raise HTTPException(503, "尚未配置上游 API Key，请老师登录管理后台的系统配置填写后再使用 AI")
     except HTTPException:
@@ -1043,7 +1078,7 @@ async def music_generation(request: Request, database=Depends(get_db)):
     # 再 POST /v1/music_generation（携带 cover_feature_id 生成翻唱）。
     # 修复：api_url 可能直接配置为完整端点（如 .../music_cover_preprocess），
     # 原 _resolve_upstream_url 会二次拼接导致 404。
-    is_cover_model = "cover" in str(model_id).lower() or "music_cover" in (model_config.get("api_url") or "")
+    is_cover_model = "cover" in str(_upstream_mid).lower() or "music_cover" in (model_config.get("api_url") or "")
     preprocess_url = None
     if is_cover_model:
         _api_raw = (model_config.get("api_url") or "").rstrip("/")

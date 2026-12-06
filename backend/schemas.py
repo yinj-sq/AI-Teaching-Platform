@@ -121,6 +121,10 @@ class BatchToggle(BaseModel):
 
 class ModelIn(BaseModel):
     model_id: str
+    # V6.0：上游真实模型 ID（可空）。不同厂商提供同名模型时，平台内 model_id
+    # 用作唯一别名（如 deepseek-v3@厂商A），实际发给上游的 model 字段用本值；
+    # 留空则与 model_id 相同（历史行为）。
+    upstream_model_id: str | None = None
     model_name: str
     provider: str
     model_type: str  # chat | code | image | video | audio

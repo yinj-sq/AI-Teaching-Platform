@@ -82,13 +82,13 @@ def test_appjs_version_stamp_bumped():
     html = _html()
     # V5.3 补：静态资源戳统一升级为 20261018（app.js/style.css/lib 全量同步）
     _check("app.js 版本戳已更新为 20261018",
-           "app.js?v=20261018f" in html)
+           "app.js?v=20261206a" in html)
     _check("旧版本戳不再出现（20260819d/20260831/20260901/20260926/20261005/20261016 均已淘汰）",
            "app.js?v=20260819d" not in html and "app.js?v=20260831" not in html
            and "app.js?v=20260901" not in html and "app.js?v=20260926" not in html
            and "app.js?v=20261005" not in html and "app.js?v=20261016" not in html)
     _check("全部静态资源戳与本批同一版本戳（同批递增契约，防漏升）",
-           "style.css?v=20261018f" in html)
+           "style.css?v=20261206a" in html)
 
 
 def test_new_features_present_in_frontend():

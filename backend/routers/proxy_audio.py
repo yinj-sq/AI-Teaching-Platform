@@ -66,12 +66,13 @@ async def _read_upload_limited(file: UploadFile) -> bytes:
 def _audio_endpoint_and_creds(model_config: dict, fmt: str) -> tuple[str, dict, dict]:
     """返回 (endpoint, headers, creds)。
 
-    - openai_asr / openai_tts：走通用 URL 解析（支持完整 URL 与系统 Base URL），
-      头部含鉴权与自定义附加头；
+    - openai_* / minimax_* / deepseek_*：走通用 URL 解析（支持完整 URL 与系统
+      Base URL），头部含鉴权与自定义附加头；
     - 厂商专用格式：api_url 或厂商官方默认端点（不回退系统 AUDIO_BASE_URL），
       鉴权在适配器内按凭证构造。
     """
-    if fmt in ("openai_asr", "openai_tts"):
+    if fmt in ("openai_asr", "openai_tts", "minimax_asr", "minimax_tts",
+               "deepseek_asr", "deepseek_tts"):
         url, headers = _resolve_upstream_url(model_config)
         return url, headers, {}
     endpoint = (model_config.get("api_url") or "").strip() or DEFAULT_ENDPOINTS.get(fmt, "")
@@ -121,6 +122,7 @@ async def audio_transcriptions(request: Request,
     upstream_timeout = await asyncio.to_thread(_get_rate_config, "upstream_timeout", 300)
     client_ip = _get_client_ip(request)
     mid = model_config.get("model_id", model)
+    upstream_mid = str(model_config.get("upstream_model_id") or mid)
     sem = await _get_student_sem(s["id"])
     held = None
     success = False
@@ -134,7 +136,7 @@ async def audio_transcriptions(request: Request,
             held = await _fast_acquire_upstream()
             try:
                 result = await transcribe(fmt, _get_shared_client(float(upstream_timeout)),
-                                          endpoint, headers, creds, mid,
+                                          endpoint, headers, creds, upstream_mid,
                                           audio_bytes, filename, language or "zh")
             except httpx.HTTPError as e:
                 logger.warning("语音识别上游服务异常: %s", e)
@@ -206,6 +208,7 @@ async def audio_speech(request: Request, database=Depends(get_db)):
     upstream_timeout = await asyncio.to_thread(_get_rate_config, "upstream_timeout", 300)
     client_ip = _get_client_ip(request)
     mid = model_config.get("model_id", model_id)
+    upstream_mid = str(model_config.get("upstream_model_id") or mid)
     sem = await _get_student_sem(s["id"])
     held = None
     success = False
@@ -218,7 +221,7 @@ async def audio_speech(request: Request, database=Depends(get_db)):
             try:
                 audio_bytes, mime = await synthesize(
                     fmt, _get_shared_client(float(upstream_timeout)),
-                    endpoint, headers, creds, mid, text, voice, audio_format)
+                    endpoint, headers, creds, upstream_mid, text, voice, audio_format)
             except httpx.HTTPError as e:
                 logger.warning("语音合成上游服务异常: %s", e)
                 raise HTTPException(502, "上游服务异常，请稍后重试")
