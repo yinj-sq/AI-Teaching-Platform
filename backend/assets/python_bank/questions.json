@@ -1,0 +1,3856 @@
+{
+  "meta": {
+    "name": "Python 编程练习题库",
+    "source": "目录1：2025级Python正考题汇总",
+    "count": 123,
+    "note": "题目描述、模板与答案来自《2025级Python正考题汇总》及配套程序文件夹。"
+  },
+  "questions": [
+    {
+      "id": "q2",
+      "folder": "2",
+      "title": "2 · C2-6",
+      "knowledge": "分支结构--条件表达式",
+      "description": "某市出租车的收费标准如下：3公里以内（含3公里），起步价8元；10公里以内（含10公里）超过3公里部分按1.8元/公里收费；10公里以上超过10公里部分按2.4元/公里收费。请根据旅客的行车路程计算费用。",
+      "template": "s=float(input(\"请输入公里数：\"))  \np=  ①                      #起步价，3公里以内\nif  3<s<=10:  \n    p+=1.8* (   ②   )       \nelif    ③    :               #超过10公里部分\n    p+=1.8*7+2.4*(s-10)\nprint(\"共收费\",p,\"元\")\n",
+      "file_name": "C2-6.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "8"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "s-3"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s>10",
+            "10<s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q3",
+      "folder": "3",
+      "title": "3 · C2-13",
+      "knowledge": "初值，变量，表达式",
+      "description": "校园朗诵大赛，聘请了n名评委。从所有评委的打分中去掉一个最高分和一个最低分，再求平均分作为选手的最终得分。",
+      "template": "n=int(input(\"输入评委的人数：\"))\nscore=[]                  \t# 定义一个列表存放评委的打分\ns=   ①                 \t\t# 存放某位选手的得分总和\nfor i in range(n):\n    a=int(input(\"输入评委的评分：\"))\n    score.append(   ②   )  \t# 向列表里增加一名评委的打分\nscore.sort()                  \t# 将评委打分由小到大排序\nfor j in range(1,n-1):       \t\t# 统计除去最高分和最低分之后的分数总和\n    s=s+score[j]             \t# 累加评委得分\naverage=   ③               \t# 求选手的最终得分\nprint(\"该名选手的得分：\",average)\n",
+      "file_name": "C2-13.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "a"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s/(n-2)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q91",
+      "folder": "91",
+      "title": "91 · a4",
+      "knowledge": "range函数，变量",
+      "description": "如果将5万元存入银行，选择一年定期自动转存的存款方式，假设5年内利率没有发生变化，均为1. 25%，问：5年后到期存款总额为多少？",
+      "template": "rate = 0.0125  # 给利率变量赋值\nmoney = 50000  # 给存款总额变量赋初值（单位：元）\nfor year in range(1,①):\n    money = ②*(1+rate)  # 计算每年新的存款总额\nprint(\"五年后的存款总额为：\",③, \"元\")  # 输出结果\n",
+      "file_name": "a4.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "6"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "money"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "money"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q92",
+      "folder": "92",
+      "title": "92 · a5",
+      "knowledge": "条件表达式，变量，累加器",
+      "description": "将5万元存入银行，选择一年定期自动转存的存款方式，利率均为1. 25%，问：要使得总存款达6万元，至少需要存款多少年？",
+      "template": "rate = 0.0125  # 给利率变量赋初值\nmoney = 50000  # 给存款总额变量赋初值（单位：元）\nyear = 0  # 给存款需要的年头赋初值\nwhile ①:\n    money = ② *(1+rate)  # 计算每年新的存款总额\n    ③  # 存款年数加1\nprint(\"存款总额为6万元至少需要\", year, \"年\")  # 输出结果\n",
+      "file_name": "a5.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "money<60000",
+            "60000>money"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "money"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "year=year+1",
+            "year+=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q93",
+      "folder": "93",
+      "title": "93 · a6",
+      "knowledge": "初值，条件表达式，变量",
+      "description": "王明同学为希望工程捐款。第一个月捐款1元，第二个月捐款2元，以后每个月都在前一个月的基础上增加1元。至少需要多少个月捐款总额达1000元？",
+      "template": "sum = ①  # 给捐款总额变量赋初值（单位：元）\nm = 1  # 给捐款需要的月份赋初值\nwhile ②:\n    sum += ③  # 计算每月新的捐款总额\n    m += 1  # 捐款月份加1\nprint(\"至少需要\", m, \"个月完成捐款任务，共捐款\", sum, \"元\")  # 输出结果\n",
+      "file_name": "a6.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "sum<1000",
+            "1000>sum"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q94",
+      "folder": "94",
+      "title": "94 · 奇偶判断",
+      "knowledge": "输入函数，条件表达式，分支语句",
+      "description": "输入一个正整数x，判断其奇偶性。",
+      "template": "x = ①(input(\"请输入一个正整数：\"))\nif ②:\n    print(x, \"是偶数。\")\n③:\n    print(x, \"是奇数。\")\n",
+      "file_name": "奇偶判断.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "x%2==0"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q95",
+      "folder": "95",
+      "title": "95 · a8",
+      "knowledge": "条件循环，条件表达式，分支语句",
+      "description": "根据AQI值判断城市的空气质量。若城市的AQI值（整数）不超过100则空气质量优良，否则空气质量有污染。当输入的AQI值为-1时则退出程序。",
+      "template": "city = input(\"请输入城市名：\")\nAQI = int(input(\"请输入空气质量指数AQI的值：\"))\n①  AQI != -1:\n    if  ②:\n        print(city,\"的空气质量优良。\") \n    ③:\n        print(city,\"的空气质量有污染。\")\n    city=input(\"请输入城市名：\")\n    AQI=int(input(\"请输入空气质量指数AQI的值：\"))\n",
+      "file_name": "a8.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "while"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "AQI<=100",
+            "100>=AQI"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q96",
+      "folder": "96",
+      "title": "96 · a9",
+      "knowledge": "条件表达式，变量",
+      "description": "输入a、b两个整数，如果a为大数，则进行交换，然后分别输出大数、小数的值。",
+      "template": "a = int(input(\"请输入a:\"))\nb = int(input(\"请输入b:\"))\nif ①:       #如果a为大数\n    a,b=b,a\nprint(\"大数是\",②,\"小数是\",③)\n",
+      "file_name": "a9.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "a>b",
+            "b<a"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "b"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q97",
+      "folder": "97",
+      "title": "97 · 求最大值",
+      "knowledge": "计数循环的取值范围，赋值语句，变量",
+      "description": "通过擂台法求解列表中的最大数。\n\na = [2345, 5421, 1254, 23, 5621]",
+      "template": "a = [2345, 5421, 1254, 23, 5621]\nmaxx = a[0]\nfor k in ①:  # k在列表a中依次取值\n  if maxx < k:  # 比较maxx和当前数\n    ②\nprint(③)  # 输出结果\n",
+      "file_name": "求最大值.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "a"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "maxx=k"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "maxx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q98",
+      "folder": "98",
+      "title": "98 · a14",
+      "knowledge": "range函数，表达式",
+      "description": "打印以下图形",
+      "template": "for i in ①(4):      #控制打印行数\n    print(\"-\" * (②) + \"*\"*(③))\n",
+      "file_name": "a14.py",
+      "images": [
+        "q98_133.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "range"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "4-i"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "i+1",
+            "1+i"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q99",
+      "folder": "99",
+      "title": "99 · a15",
+      "knowledge": "初值，条件表达式，累加器",
+      "description": "骰子六个面上分别是数字1～6。设计模拟掷骰子游戏。反复掷，掷到6为止，统计掷骰子次数。",
+      "template": "import random\nres = 0     #骰子的数字\ni = ①       #投掷的次数\nwhile ②:\n    res=random.randint(1,6)\n    print(res)\n    ③       #投掷的次数加1\nprint(\"一共掷了\",i,\"次\")\n",
+      "file_name": "a15.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "res!=6",
+            "6!=res"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "i=i+1",
+            "i+=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q100",
+      "folder": "100",
+      "title": "100 · 短跑等级",
+      "knowledge": "转换函数，条件表达式，分支语句",
+      "description": "50米短跑成绩等级如下：根据实际的短跑成绩折算等级。\n\n| 成绩（秒） | 等级 |\n| --- | --- |\n| 7.3内（含） | 优秀 |\n| 7.37.5（含） | 良好 |\n| 7.5＾9.5（含） | 合格 |\n| 超过9.5 | 不合格 |",
+      "template": "x = ①(input(\"请输入短跑成绩：\"))\nif ②:\n    print(\"优秀\")\nelif x <= 7.5:\n    print(\"良好\")\nelif x <= 9.5:\n    print(\"及格\")\n③:\n    print(\"不合格\")\n",
+      "file_name": "短跑等级.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "x<=7.3",
+            "7.3>=x"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q101",
+      "folder": "101",
+      "title": "101 · a18",
+      "knowledge": "初值，range函数，累乘器",
+      "description": "一个正整数的阶乘是所有小于及等于该数的正整数的积，并且0的阶乘为1，即\nn!=1*2*3*........*(n-1)*n。现求正整数n的阶乘。",
+      "template": "num = int(input(\"请输入一个数字: \"))\n①       #赋初值\nfor i in range(1,②):\n    f = ③\nprint(\"%d 的阶乘为 %d\" % (num, f))\n",
+      "file_name": "a18.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "f=1"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "num+1",
+            "1+num"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "f*i",
+            "i*f"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q102",
+      "folder": "102",
+      "title": "102 · BMI指数",
+      "knowledge": "表达式，分支语句",
+      "description": "BMI指数是国际上常用的衡量人体胖瘦程度以及是否健康的一个标准。它的计算公式为：BMI指数＝体重（千克）／身高（米）的平方。\n\n请根据身高和体重判断对应的体型。\n\n**BMI值与体型对应关系**\n\n| BMI值 | 体型 |\n| --- | --- |\n| 偏瘦 | 小于18.5 |\n| 正常 | 18.5--24 |\n| 偏胖 | 大于24 |",
+      "template": "h = float(input(\"请输入您的身高（米）：\"))\nw = float(input(\"请输入您的体重（千克）：\"))\nbmi = ①\nprint(\"您的bmi指数为：\", bmi)\nif bmi < 18.5:\n    print(\"您的体型为偏瘦\")\n②  bmi <= 24:\n    print(\"您的体型正常\")\n③:\n    print(\"您的体型为偏胖\")\n",
+      "file_name": "BMI指数.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "w/h**2",
+            "w/(h*h)"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q103",
+      "folder": "103",
+      "title": "103 · a4",
+      "knowledge": "自定义函数的返回结果，变量，代入函数",
+      "description": "一个正整数的阶乘是所有小于及等于该数的正整数的积，并且0的阶乘为1，即n!=1*2*3*........*(n-1)*n。    （见下图）\n现求n！",
+      "template": "def f(n):  # 定义递归函数f(n)\n    if n == 0 or n == 1:\n         return 1  # 定义当n为0时函数返回值为1\n    else:\n         return ①  # 递归定义n≥1时的通项公式\n\n\n② = int(input(\"请输入n：\"))  # 从键盘上输入n的值\nprint(\"n！的值为：\", ③)  # 输出结果\n",
+      "file_name": "a4.py",
+      "images": [
+        "q103_inline1.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "n*f(n-1)",
+            "f(n-1)*n"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "f(n)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q105",
+      "folder": "105",
+      "title": "105 · 三角形面积",
+      "knowledge": "表达式，自定义函数的返回结果",
+      "description": "利用海伦公式求解三角形面积。已知a，b，c为三角形的三条边长，p为三角形的半周长，即p=(a+b+c)/2，计算此三角形面积S的海伦公式为：\n（见下图）",
+      "template": "import math  # 导入数学模块\n\ndef hl(a, b, c):  # 定义求三角形面积的函数\n    p = ①\n    s = math.sqrt(②)  # sqrt用于计算算术平方根\n    return ③  # 返回面积的值\n\na, b, c = 3, 4, 5  # 边长依次赋值\nprint(\"此三角形的面积S为：\", hl(a, b, c))\n",
+      "file_name": "三角形面积.py",
+      "images": [
+        "q105_inline2.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "(a+b+c)/2"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "p*(p-a)*(p-b)*(p-c)"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q106",
+      "folder": "106",
+      "title": "106 · a9",
+      "knowledge": "关系表达式，自定义函数的返回结果，代入函数",
+      "description": "已知斐波拉契数列1，1，2，3，5，8，13，21，.....其定义如下：\n（见下图）\n求斐波拉契数列第n项的值。",
+      "template": "def f(n):  # 定义递归函数\n    if n == 1 ① n == 2 :\n        return 1\n    else:\n        return ②\n\n\nn = int(input(\"请输入正整数n的值：\"))\nprint(③)  # 打印结果\n",
+      "file_name": "a9.py",
+      "images": [
+        "q106_inline3.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "or"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "f(n-1)+f(n-2)",
+            "f(n-2)+f(n-1)"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "f(n)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q107",
+      "folder": "107",
+      "title": "107 · 猜数",
+      "knowledge": "随机函数，分支语句，中断循环",
+      "description": "猜数游戏：由计算机随机生成一个100以内的正整数，用户有5次猜数机会，如果猜中则提示“猜中了！”并退出程序；否则经比较给出相应的提示，然后继续猜数。如果5次均未猜中，输出提示信息后结束游戏。",
+      "template": "import ①        #导入随机模块\nm = random.randint(1, 100)  # 产生一个1~100的正整数\nfor i in range(5):\n    t = int(input(\"请输入你猜的数：\"))\n    if t > m:\n        print(\"数偏大\")\n    ②   t < m:\n        print(\"数偏小\")\n    else:\n        print(\"猜中了！\")\n        ③  # 退出循环\nif t != m:\n    print(\"这个数是：\", m)\n    print(\"5次没有猜中，很遗憾，游戏结束\")\n",
+      "file_name": "猜数.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "random"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "break"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q108",
+      "folder": "108",
+      "title": "108 · a13",
+      "knowledge": "表达式，分支语句，代入函数",
+      "description": "运用辗转相除法求两个正整数的最大公约数。\n- - - -欧几里得算法（六年级）\n要证这个定理成立，只需要证明 gcd(a, b) = gcd(b, a % b) 就行了\n证明：令a % b = r, 所以a = k * b + r, 所以r = a - k * b,假设d为a，b的一个公约数，那么 d|a，  d|b,（d|a的意思就是d整除a，也就是a能被d整除），所以a - k * b 也一定能被d整除，即 d|r， 也就是 d|(a % b)，因此d也是b 和 (a % b)的公约数，因此a,b 的公约数和b, (a%b)的公约数是一样的，其最大公约数也一定相同，所以gcd(a, b) = gcd(b, a % b)",
+      "template": "def f(m, n):  # 递归定义函数，求m和n的最大公约数\n    if ① == 0:   # m可以被n整除\n        return n  # 求得最大公约数\n    ②:\n        q = m % n\n    return f(n, q)\na = int(input('请输入第一个正整数：'))\nb = int(input('请输入第二个正整数：'))\nprint(③)\n",
+      "file_name": "a13.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "m%n"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "else"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "f(a,b)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q109",
+      "folder": "109",
+      "title": "109 · a14",
+      "knowledge": "转换函数，range函数，变量",
+      "description": "斐波那契数列：该数列的第一个和第二个数均为1，从第三个数起，每个数都是它前两项数字的和。求斐波拉契数列第n项的值。\nf1 = f2 = 1  # 变量f1和f2表示斐波那契数列的第一个数和第二个数",
+      "template": "f1 = f2 = 1  # 变量f1和f2表示斐波那契数列的第一个数和第二个数\nn = ①(input('请输入要求该数列的第几个数：'))\nfor i in range(3,②):  # 求该数列的第n个数\n    f1,f2=f2,f1+f2\nprint('第',n,'个数是',③)\n",
+      "file_name": "a14.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n+1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "f2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q110",
+      "folder": "110",
+      "title": "110 · a17",
+      "knowledge": "列表读取，条件表达式，代入函数",
+      "description": "输入出生年份（＞＝1900），输出该年度的生肖，直到输入0结束。已知1900年的生肖是“鼠”。",
+      "template": "def shengxiao(year):\n    zodiac = [\"鼠\", \"牛\", \"虎\", \"兔\", \"龙\", \"蛇\", \"马\", \"羊\", \"猴\", \"鸡\", \"狗\", \"猪\"]\n    index = (year-1900) % 12\n    return zodiac[①]\n    \nmyyear = int(input(\"请输入出生年份,输入0结束:\"))\nwhile myyear != ②:\n    print(\"你的生肖是:\",③)\n    myyear = int(input(\"请输入出生年份,输入0结束:\"))\n",
+      "file_name": "a17.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "index"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "shengxiao(myyear)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q111",
+      "folder": "111",
+      "title": "111 · C1-1",
+      "knowledge": "range函数，累加器，变量",
+      "description": "计算1+3+5+……+99的结果并输出。",
+      "template": "total = 0\nfor i in range(1, 100,  ① ):\n  total = total +  ② ;\nprint(\"1+3+5+……+99=\",  ③ )\n",
+      "file_name": "C1-1.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "2"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "i"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "total"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q112",
+      "folder": "112",
+      "title": "112 · 水仙花数",
+      "knowledge": "range函数，表达式",
+      "description": "水仙花数是指一个三位数，它的每个位上的数字的3次方之和就等于它本身，例如：\n13+53+33=153。请输出全部水仙花数。",
+      "template": "print(\"所有水仙花数:\")\nfor x in range(100, ①):\n    b = x // ②  # 百位\n    s = (x//10) % 10  # 十位\n    g = x % ③  # 个位\n    if x == (b**3+s**3+g**3):\n        print(x)\n",
+      "file_name": "水仙花数.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "1000"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "100"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q113",
+      "folder": "113",
+      "title": "113 · 酸雨",
+      "knowledge": "转换函数，分支语句",
+      "description": "根据雨水的PH值判断酸雨情况的规则为：当PH值小于4.7时为“重度酸雨”，当PH值介于［4.7，5.6］之间时为“轻度酸雨”，当PH值大于5.6时为“非酸雨”。现根据雨水的PH值判断酸雨情况。",
+      "template": "ph = ①(input(\"请输入雨水的PH值：\"))\nif ph < 4.7:\n    print(\"重度酸雨\")\n②   ph<=5.6:\n    print(\"轻度酸雨\")\n③:    \n    print(\"非酸雨\")\n",
+      "file_name": "酸雨.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q114",
+      "folder": "114",
+      "title": "114 · C1-12",
+      "knowledge": "条件表达式，分支语句，变量",
+      "description": "求解如下分段函数的值。\n（见下图）",
+      "template": "x = float(input(\"请输入x的值：\"))\nif ①:\n    y = -2*x-4\n② x < 10:\n    y = (x+2)**0.5\nelse:\n    y = 2**(x-1)\nprint(③)\n",
+      "file_name": "C1-12.py",
+      "images": [
+        "q114_inline4.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "x<=6",
+            "6>=x"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q115",
+      "folder": "115",
+      "title": "115 · C1-14",
+      "knowledge": "初值，条件表达式，累加器",
+      "description": "输入n个整数，将其中的奇数、偶数分别求和。",
+      "template": "n = int(input(\"请输入要计算整数的个数：\")) \ns1 = s2 = ① # s1表示偶数的和，s2表示奇数的和\nfor i in range(1, n+1):\n      a = int(input(\"请输入一个整数：\")) \n      if ② == 0:        # 如果是偶数\n            s1 = s1+a\n      else:\n            s2 = ③\nprint(\"偶数和为：\", s1)\nprint(\"奇数和为：\", s2)\n",
+      "file_name": "C1-14.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "a%2"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s2+a",
+            "a+s2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q116",
+      "folder": "116",
+      "title": "116 · C1-15",
+      "knowledge": "初值，累加器，表达式",
+      "description": "计算若干名学生的平均身高（单位，米）。",
+      "template": "n = int(input(\"请输入学生人数：\"))\ns = ①\nfor i in range(n):\n    h = float(input(\"请输入学生的身高（米）：\"))\n    ② = s+h\ns = ③  # 平均身高\nprint(\"平均身高（米）为：\", s)\n",
+      "file_name": "C1-15.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "s"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s/n"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q117",
+      "folder": "117",
+      "title": "117 · C1-16",
+      "knowledge": "初值，range函数，累加器",
+      "description": "数学家高斯在很小的时候就能快速算出1＋2＋3...＋100的结果是5050，可以用编程的方式验证结果。\n\ns = ①  # 设置s的初始值",
+      "template": "s = ①  # 设置s的初始值\nfor i in range(1,  ②):  # 只需填一个数字\n    s += ③  # 求前i个数之和\nprint(\"1+2+3+4+……+100的结果是：\", s)\n",
+      "file_name": "C1-16.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "101"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "i"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q118",
+      "folder": "118",
+      "title": "118 · 运动心率",
+      "knowledge": "条件表达式，变量",
+      "description": "以下是计算运动心率的公式：\n男性最适宜运动心率＝（220-年龄-安静心率）＊（60％～80％）＋安静心率\n女性最适宜运动心率＝（210-年龄-安静心率）＊（60％～80％）＋安静心率\n输入年龄、性别、安静心率，计算最适宜的运动心率范围。",
+      "template": "age = int(input('请输入年龄：'))\nHRrest = int(input('请输入安静心率：'))\ngender = input(\"请输入性别（男/女）:\")\nif gender == '①':\n  n = 220\nelse:\n  n = 210\nlow = (n-age-HRrest)*0.6+HRrest\nhigh = (n-age-HRrest)*0.8+HRrest\nprint('最适宜的心率是：',②, '~',③)\n",
+      "file_name": "运动心率.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "男"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "low"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "high"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q122",
+      "folder": "122",
+      "title": "122 · C2-5",
+      "knowledge": "随机函数，条件表达式，累加器",
+      "description": "以下是一个猜数字游戏：系统随机生成一个1～100的数字，用户共有5次机会猜，如果用户猜测数字大于系统给出的数字，显示“大了”，如果用户猜测数字小于系统给出的数字，显示“小了”，如果用户猜测的数字等于系统给出的数字，显示“恭喜猜中”，并退出循环。",
+      "template": "import random\nnum = ①.randint(1, 100)\ni = 1\nwhile i <= 5:\n    ans = int(input(\"请猜数：\"))\n    if ②:\n        print(\"大了,还剩\", 5-i, \"次机会\")\n    elif ans < num:\n        print(\"小了,还剩\", 5-i, \"次机会\")\n    else:\n        print(\"恭喜猜中！！！\")\n        break\n    i = i + ③\nprint(\"正确答案是：\", num)\n",
+      "file_name": "C2-5.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "random"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "ans>num",
+            "num<ans"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q123",
+      "folder": "123",
+      "title": "123 · 珠峰",
+      "knowledge": "条件表达式，累加器，累乘器",
+      "description": "2005年10月9日，国家测绘局正式宣布珠穆朗玛峰的高度是8844.43米，并停用之前数据。现有一张白纸的厚度大约是0.08毫米，对折一次，厚度变0.16毫米，再对折一次，厚度变为0.32毫米，......，每对折一次，其厚度均变为对折前的两倍。假设这张纸有足够大，可对折任意次，那么这张纸至少对折多少次后，其厚度将超过珠穆朗玛峰的高度？",
+      "template": "height = 8844430        #珠穆朗玛峰高884430毫米\nh = 0.08\ncnt = 0  # 记录对折次数\nwhile h <= ①:\n   cnt = cnt + ②        #对折次数加1\n   h *= ③\nprint(cnt)\ninput(\"运行完毕，请按回车键退出...\")\n",
+      "file_name": "珠峰.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "8844430",
+            "height"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q124",
+      "folder": "124",
+      "title": "124 · C2-8",
+      "knowledge": "range函数，累加器，变量",
+      "description": "从前有一个睿智的大臣，他发明了国际象棋，国王想要奖赏他，他推辞不过，最后对国王说： “陛下，请您在这张棋盘的第1个小格里，赏给我1粒麦子，在第2个小格里给2粒，第3小格给4粒，以后每一小格都比前一小格加一倍。请您把棋盘上64个格子中所有的麦粒，都赏给您的仆人吧！”。棋盘上64个格子麦粒的总数计算公式为n=20+21+...+263。请按1颗麦粒约0.05克将这些麦粒数换算成公斤数输出。\n\nn = 0  # n记录所有的麦粒",
+      "template": "n = 0  # n记录所有的麦粒\nfor i in range(①):    # 此处只需填写一个数\n    n += ②        \ng = n*0.05\nprint(\"大臣要求得到的麦粒是\", ③/1000, \"公斤\")\n",
+      "file_name": "C2-8.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "64"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "2**i"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "g"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q125",
+      "folder": "125",
+      "title": "125 · C1-3",
+      "knowledge": "条件表达式，表达式，变量",
+      "description": "考拉兹猜想又称为3*n+1猜想，指的是对于给定的每一个正整数n，经过下列有限次变换后，最终都能变为1。如果它是偶数，则对它除以2；如果它是奇数，则对它乘3再加1；…………如此循环，直到得到1为止。例如n=6，根据上述规则需要8次变换后得到1，变换过程： 6→3→10→5→16→8→4→2→1。\n任意输入一个正整数，验证考拉兹猜想，并输出变换次数。",
+      "template": "n = int(input(\"n=\"))  # 输入正整数n\ncnt = 0  # 记录变换次数\nwhile n > ①:\n    cnt = cnt+1  # 变换次数cnt累加\n    if n % 2 == 0:\n        n //= ②\n    else:\n        n = 3*n+1\nprint(③)  # 输出变换次数\n",
+      "file_name": "C1-3.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "1"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "2"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "cnt"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q127",
+      "folder": "127",
+      "title": "127 · 完数",
+      "knowledge": "条件表达式，累加器",
+      "description": "“完数”是指一个自然数恰好等于它的因子（不包含本身）之和。如6的因子为1、2、3，而6=1+2+3，所以6是完数。输入一个正整数，判断该正整数是否为完数。",
+      "template": "n = int(input(\"n=\"))\ns = 0  # 数位和\nfor i in range(1, n):\n  if n % i == ①:    #如果i是n的因子\n    s += ②    #将因子累加到s中\nif n  ③  s:\n  print(n, \"是完数\")\nelse:\n  print(n, \"不是完数\")\n",
+      "file_name": "完数.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "i"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "=="
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q128",
+      "folder": "128",
+      "title": "128 · C2-10",
+      "knowledge": "初值，range函数，表达式",
+      "description": "根据以下公式求π的近似值。\n（见下图）\ns = ①",
+      "template": "s = ①\nfor i in range(1, ②):  # 此处仅填一个数\n    s += 1/i**2\np = (③)**0.5\nprint(\"π的近似值\", round(p, 2))",
+      "file_name": "C2-10.py",
+      "images": [
+        "q128_inline5.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "100000"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "6*s",
+            "s*6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q129",
+      "folder": "129",
+      "title": "129 · 共享单车",
+      "knowledge": "条件表达式，表达式",
+      "description": "某共享单车的单次骑行收费规则为：1.5元/30分钟（不满30分钟的也按30分钟计算），同时如果停车超出停车范围，加收调度费20元。例如，骑行31分钟且没有超出停车范围，则收费3.0元，超出范围则收费23元。实现共享单车的按次收费方案。",
+      "template": "t = int  (input(\"请输入骑行时间(分钟)：\"))\nc = input(\"请输入是否超出停车范围（是/否）：\")\nif (t % 30 == ①):  # 时间正好是30分钟的整数倍\n    m = t//30*1.5  # 计算停车费用\nelse:\n    m = (t//30+②)*1.5\nif c == \"是\":  # 超过停车范围的加收20元\n    m = ③\nprint(\"本次骑行应付款为：\", m, \"元。\")\n",
+      "file_name": "共享单车.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "20+m",
+            "m+20"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q130",
+      "folder": "130",
+      "title": "130 · C1-11",
+      "knowledge": "条件表达式，分支语句，表达式",
+      "description": "一名成年旅客携带一名儿童乘坐火车，计算两人的总票价。\n儿童票价如下：身高不足1.2米，免费；身高为1.2～1.5米的，需要购买儿童票，儿童票票价按成人票价的50％计算；超过1.5米的，需要购买成人票。",
+      "template": "#编程求一名成年旅客携带一名儿童乘坐火车的总票价\nticket = float(input(\"请输入成人火车票价：\"))\nheight = float(input(\"输入孩子的身高（米）：\"))\nif height  ①  1.2:\n       total = ticket\n② height<=1.5:\n      total=ticket*1.5  \nelse:\n      total= ③\nprint(\"一名成人和一名儿童，总票价为：\",total)\n",
+      "file_name": "C1-11.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "<"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "ticket*2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q131",
+      "folder": "131",
+      "title": "131 · C2-11",
+      "knowledge": "初值，运算符，累加器",
+      "description": "统计一个整数的所有数位上数字“3”出现的次数，例如：3201中3的个数为1，-303173中3的个数为3。",
+      "template": "n = abs(int(input()))  # 输入一个整数\ns = ①  # s表示“3”的个数\nwhile n > 0:\n    a = n  ②  10  # 取个位数\n    if a == 3:\n        ③\n    n = n//10\nprint(s)\n",
+      "file_name": "C2-11.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "%"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s=s+1",
+            "s+=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q132",
+      "folder": "132",
+      "title": "132 · C1-13",
+      "knowledge": "表达式，累乘器，累加器",
+      "description": "一种放射性物质不断发生衰变，每经过一年剩余的质量约为上一年的84%，编写程序求最快经过多少年，剩余的质量低于原来的一半？",
+      "template": "w = float(input(\"输入放射性物质的质量：\"))\nn = ① / 2  # n为该物质质量的一半\ncnt = 0  # 年数\nwhile w >= n:\n    w *= ②\n    cnt += ③\nprint(cnt)\n",
+      "file_name": "C1-13.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "w"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "0.84"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q133",
+      "folder": "133",
+      "title": "133 · C2-12",
+      "knowledge": "表达式，变量",
+      "description": "除R取余法\n将十进制正整数转换成二进制数。",
+      "template": "n = int(input(\"请输入一个十进制正整数：\"))\nresult = []  # 存放余数的列表\nwhile n > 0:\n    result.append(n  ①  2)  # 向列表中追加整除2的余数\n    n = ②  # 整除2\nresult.reverse()  # 将列表元素反向排列\nfor i in result:\n    print(③, end=\"\")  # 输出二进制数\n",
+      "file_name": "C2-12.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "%"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n//2"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "i"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q135",
+      "folder": "135",
+      "title": "135 · C2-14",
+      "knowledge": "表达式，条件表达式，代入函数",
+      "description": "辗转相除法求最大公约数。打升“135”",
+      "template": "def gcd(m,n):\n        r=  ①   #计算m整除n的余数 \n        while  ②  :     #余数不为0时重复\n            m=n\n            n=r\n            r=m%n\n        return  n      \na=int(input('请输入a的值:'))\nb=int(input('请输入b的值:'))\nprint('最大公约数是:', ③(a,b))",
+      "file_name": "C2-14.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "m%n"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "r!=0"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "gcd"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q136",
+      "folder": "136",
+      "title": "136 · C2-17",
+      "knowledge": "表达式，变量",
+      "description": "一球从100米高度自由落下，每次落地后反跳回原高度的一半；再落下，求它在第10次落地时，共经过多少路程？第10次反弹多高？\n\ns = 100  # 球下落的高度\nh = s / ①  # 球第一次的反弹高度",
+      "template": "s = 100  # 球下落的高度\nh = s / ①  # 球第一次的反弹高度\nfor n in range(9):\n    s = s+2*h\n    h = ②  # 反弹回原来高度的一半\nprint(\"总共经过路程：\", ③)\nprint(\"第10次反弹高度：\", h)\n",
+      "file_name": "C2-17.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "2"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "h/2"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q137",
+      "folder": "137",
+      "title": "137 · C2-18",
+      "knowledge": "条件表达式，运算符",
+      "description": "将十进制正整数转换为二进制数。",
+      "template": "num = int(input(\"请输入一个十进制整数：\"))\ns = \"\"      # 设置s为累加变量\nwhile ①:    # 当num不为0时\n    x = num  ②  2     # x代表num除以2的余数\n    s = str(x)+s      # 将所有余数反向连成字符串\n    num = num  ③  2   # 将num整除2，以便下次迭代\nprint(s)",
+      "file_name": "C2-18.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "num!=0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "%"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "//"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q138",
+      "folder": "138",
+      "title": "138 · 门票价格",
+      "knowledge": "转换函数，条件表达式，输出函数",
+      "description": "现需购买融创水世界的门票，身高低于或等于1.3米购儿童票（60元），否则票价为120元。试编写一个程序，输入身高，输出相应的门票价格。",
+      "template": "h = ① (input(\"请输入身高（米）：\"))\nif ②:\n    print(60)\nelse:\n    ③\n",
+      "file_name": "门票价格.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "h<=1.3",
+            "1.3>=h"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "print(120)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q139",
+      "folder": "139",
+      "title": "139 · C2-19",
+      "knowledge": "表达式",
+      "description": "电费计价规则：用电量不超过150千瓦时的部分单价为0.4元/千瓦时，用电量在151～400千瓦时的部分单价为0.5元/千瓦时，月用电量在401千瓦时及以上部分单价为0.6元/千瓦时。根据用电量计算应交的电费。",
+      "template": "n = int(input(\"请输入用电量总计：\"))\ns = 0\nif n <= 150:\n    s = ① *0.4\nelif n <= 400:\n    s = (②) * 0.5 + 150 * 0.4\nelse:\n    s = (n-400) * ③ + 250 * 0.5 + 150 * 0.4\nprint('应交的电费是%.1f' % s)\n",
+      "file_name": "C2-19.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "n"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n-150"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "0.6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q140",
+      "folder": "140",
+      "title": "140 · b1-2",
+      "knowledge": "条件表达式，表达式",
+      "description": "某校组织春游，共有学生n人，租用的大巴每辆能坐m人，规定每辆车必须留一个座位给老师，试编写一个程序，输入学生人数和大巴车能乘坐的人数后，程序输出需要租车的数量。",
+      "template": "n = int(input(\"请输入学生人数：\"))\nm = int(input(\"请输入每辆车可以坐的人数：\"))\nif  n①(m-1) == 0:\n    print(\"需要租车\", n//②, \"辆\")\nelse:\n    print(\"需要租车\", ③, \"辆\")\n",
+      "file_name": "b1-2.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "%"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "(m-1)"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "n//(m-1)+1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q141",
+      "folder": "141",
+      "title": "141 · b2-1",
+      "knowledge": "range函数，表达式，round函数",
+      "description": "小明有1000元要存入银行，请根据输入的存款年数，和银行定期存款年利率（利率可以输入0.01~0.05之间的小数），计算到期后小明可以从银行提取的总金额（保留两位小数）。",
+      "template": "y = int(input(\"请输入存款年数：\"))   # y为存款年数\nr = float(input(\"请输入银行定期存款年利率：\"))  # r为利率，可以输入0.01~0.05之间的小数\nmoney = 1000\nfor i in range(1, ①):\n   money = money*(②)\nprint(round(③))   # 输出总金额，保留两位小数\n",
+      "file_name": "b2-1.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "y+1",
+            "1+y"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "r+1",
+            "1+r"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "money,2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q142",
+      "folder": "142",
+      "title": "142 · 定期存储",
+      "knowledge": "条件表达式，表达式，变量",
+      "description": "假设银行的定期存款年利率是r，小明将1000元存入银行，根据输入的利率，计算从多少年以后小明在银行的存款超过2000元。",
+      "template": "r = float(input(\"请输入银行定期存款年利率：\"))  # r为利率，可以输入0.01~0.05之间的小数\nmoney = 1000\ny = 0\nwhile money ① 2000:\n   y = y+1\n   money = money*(②)\nprint(③, \"年后小明在银行的存款超过2000元。\")\n",
+      "file_name": "定期存储.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "<="
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "r+1",
+            "1+r"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q143",
+      "folder": "143",
+      "title": "143 · 正方体",
+      "knowledge": "输入函数，运算符，变量",
+      "description": "输入一个正方体的边长，求该正方体的体积。",
+      "template": "a = float(① (\"请输入正方形边长（厘米）：\"))\nv = a ② 3\nprint(\"体积为：\",③)\n",
+      "file_name": "正方体.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "input"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "**"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "v"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q144",
+      "folder": "144",
+      "title": "144 · E1-2",
+      "knowledge": "转换函数，表达式，变量",
+      "description": "一种细菌的繁殖速度是每天成倍增长。例如，第一天有10个，第二天就变成20个，第三天变成40个输入繁殖天数，输出细菌总量。",
+      "template": "n = ①(input(\"请输入繁殖天数：\")) \ns = 10  # 细菌个数初值\ns = 10*2 ** (②)\nprint(\"细菌总量为：\", ③)\n",
+      "file_name": "E1-2.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n-1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q145",
+      "folder": "145",
+      "title": "145 · 平均身高",
+      "knowledge": "计数循环语句，累加器，表达式",
+      "description": "输入班级人数及每位同学的身高，计算同学们的平均身高。",
+      "template": "n = int(input(\"请输入班级人数\"))\ns = 0\nfor i ① range(n):\n    h = int(input(\"请输入学生身高\"))\n    s = ②  # 计算身高和\ns = ③  # 计算平均身高\nprint(\"平均身高：\", s)\n",
+      "file_name": "平均身高.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "in"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "s+h",
+            "h+s"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s/n"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q146",
+      "folder": "146",
+      "title": "146 · E1-7",
+      "knowledge": "初值，条件表达式，累加器",
+      "description": "编写一个计数器程序，要求反复输入一位数字，遇到数字0结束输入，统计输入了多少个数字（不含0）并输出结果。",
+      "template": "a = int(input(\"请输入一个数字\"))\nans = ①  # ans用来统计数字个数\nwhile  ②:\n    ans += ③\n    a = int(input(\"请输入一个数字\"))\nprint(ans)\n",
+      "file_name": "E1-7.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "a!=0"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q147",
+      "folder": "147",
+      "title": "147 · 数字之和",
+      "knowledge": "表达式，运算符",
+      "description": "输入一个三位正整数，计算这个三位数的各数位之和并输出。",
+      "template": "n = int(input(\"输入一个三位整数\"))\na = ①  // 100      # a是百位数\nb = n // 10  ②  10     # b是十位数\nc = n %  ③     # c是个位数\nn = a+b+c\nprint(n)\n",
+      "file_name": "数字之和.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "n"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "%"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q148",
+      "folder": "148",
+      "title": "148 · E2-2",
+      "knowledge": "表达式，运算符",
+      "description": "判断给定的三个正整数是否相邻，相邻输出“TRUE”，不相邻输出“FALSE”（是否相邻是指每个数之间差1，输入不保证大小有序）。",
+      "template": "a = int(input(\"输入第一个正整数\"))\nb = int(input(\"输入第二个正整数\"))\nc = int(input(\"输入第三个正整数\"))\nif a > b:\n    a, b = b, a     # 实现a,b两个变量的值进行交换\nif a > c:\n    ① = c, a     # 实现a,c两个变量的值进行交换\nif b > c:\n    b, c = ②    # 实现b,c两个变量的值进行交换\nif a+1 == b  ③   b+1 == c:    # 判断三个数是否相邻\n    print(\"TRUE\")\nelse:\n    print(\"FALSE\")\n",
+      "file_name": "E2-2.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "a,c"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "c,b"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "and"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q149",
+      "folder": "149",
+      "title": "149 · E1-8",
+      "knowledge": "初值，累加器，条件表达式",
+      "description": "完全数是一些特殊的自然数。它所有的真因子（即除了自身以外的约数）的和恰好等于它本身，例如完全数6，6=1+2+3。请判定输入的正整数是否是完全数。",
+      "template": "x = int(input(\"请输入一个正整数\"))\ns = ①   # 存储因子和\nfor j in range(1, x):\n    if x % j == 0:      #如果j是x的因子\n        s += ②          #将因子累加到s中\nif x  ③  s:\n    print(\"Yes!\")\nelse:\n    print(\"No!\")\n",
+      "file_name": "E1-8.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "j"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "=="
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q151",
+      "folder": "151",
+      "title": "151 · E2-3",
+      "knowledge": "运算符，变量",
+      "description": "给出三条线段长度（整数），判断它们能否构成一个三角形。如果能构成，请计算三角形面积并输出，否则输出“不能构成三角形”\n提示：海伦公式求三角形面积（见下图），a、b、c为边长，p为三角形周长的一半。",
+      "template": "a = int(input(\"输入第一条线段长度\"))\nb = int(input(\"输入第二条线段长度\"))\nc = int(input(\"输入第三条线段长度\"))\nif a+b > c    ①   a+c > b and b+c > a:\n    ② = (a+b+c)/2\n    ③ = (p*(p-a)*(p-b)*(p-c))**0.5  # 计算三角形面积\n    print(\"三角形面积是\", s)\nelse:\n    print(\"不能构成三角形\")\n",
+      "file_name": "E2-3.py",
+      "images": [
+        "q151_inline6.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "and"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "p"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q153",
+      "folder": "153",
+      "title": "153 · E1-10",
+      "knowledge": "转换函数，表达式，变量",
+      "description": "将摄氏温度（C）和华氏温度（F）互转。互转公式如下。\nC=（F-32）/1.8\nF=C*1.8+32",
+      "template": "action = input(\"输入转换方式\")  # 输入cf表示摄氏转华氏，fc表示华氏转摄氏\ndata = ① (input(\"输入温度值\"))\nif action == 'cf':\n   f = data * 1.8 + 32\n   print(f)\nelse:\n   c = (②)/1.8\n   print(③)\n",
+      "file_name": "E1-10.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float",
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "data-32"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q155",
+      "folder": "155",
+      "title": "155 · E1-11",
+      "knowledge": "计数循环的取值范围，变量",
+      "description": "统计班费支出中的最高、最低金额。\n\ns = [23, 12, 99, 63, 14, 99, 13, 88, 999]     # 班费支出列表",
+      "template": "s = [23, 12, 99, 63, 14, 99, 13, 88, 999]     # 班费支出列表\nnmax = 0      # 初始最大金额\nnmin = 10000    # 初始最小金额\nfor n in  ① :     # 读取列表中的金额\n    if n > nmax:\n        nmax = ②\n    if n < nmin:\n        ③ = n\nprint(nmax, nmin)\n",
+      "file_name": "E1-11.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "s"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "nmin"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q156",
+      "folder": "156",
+      "title": "156 · E1-12",
+      "knowledge": "初值，计数循环，累加器",
+      "description": "统计班费支出的总额。\n\nc = [23, 12, 99, 63, 14, 99, 13, 88, 999]     # 班费支出列表\ns = ①     # 班费支出总和",
+      "template": "c = [23, 12, 99, 63, 14, 99, 13, 88, 999]     # 班费支出列表\ns = ①     # 班费支出总和\nfor i  ②  c:    # 读取列表中的金额\n    s = ③  + i\nprint(s)\n",
+      "file_name": "E1-12.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "in"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q159",
+      "folder": "159",
+      "title": "159 · E1-15",
+      "knowledge": "初值，range函数，条件表达式",
+      "description": "寻找100以内所有能被2整除，且不能被3整除的数字，统计并输出这些数字的总数量。\n\ns = ①     # 定义统计数量初始值",
+      "template": "s = ①     # 定义统计数量初始值\nfor i in range(1,  ② ):     # 此处只需填一个数\n    if i % 2 == 0 and  ③ :    # 请使用求余运算符进行判断\n       s = s+1\nprint( ④ )\n",
+      "file_name": "E1-15.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "101"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "i%3!=0"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q160",
+      "folder": "160",
+      "title": "160 · 打印图形",
+      "knowledge": "计数循环语句，range函数，表达式",
+      "description": "打印如下图形：",
+      "template": "for i  ①  range( ② ):    # ②处只需填一个数\n   print(\"#\"* ③ )\n",
+      "file_name": "打印图形.py",
+      "images": [
+        "q160_130.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "in"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "5"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "(i+1)",
+            "(1+i)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q170",
+      "folder": "170",
+      "title": "170 · 歌手大赛",
+      "knowledge": "range函数，变量",
+      "description": "校园歌手大赛，计分规则为：10位评委打分，去掉最高分、最低分，其余8个分数的平均分为选手最终得分。现输入某位选手的评委打分，输出最终得分。\nsc = []      # sc用来记录分数",
+      "template": "sc = []      # sc用来记录分数\ntotal = 0    # total用来记录总分\nfor i in range( ① ):     # 此处只填一个数\n    ② = int(input('请输入评委的分数:'))\n    sc.append(x)     # 将分数添加到列表sc\ntotal = sum(sc)-min(sc)-max( ③ )    # 去掉最高分和最低分\nprint('选手的最终得分是', round(total/8, 2))\n",
+      "file_name": "歌手大赛.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "10"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "x"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "sc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q172",
+      "folder": "172",
+      "title": "172 · 理财收益",
+      "knowledge": "条件表达式，表达式，变量",
+      "description": "某一年期理财产品实际收益率为3.9%，由于产品一直持续运作，投资者不按时赎回视为自动投资，现有1万元资金，请编程求出在收益率不变的情况下，至少多少年后投资可以翻倍？\n\ns = 10000",
+      "template": "s = 10000\nyear = 0\nwhile ( ① ):\n    year = year + 1\n    s = s * ( ② )\nprint(\"至少\",  ③ , \"年后投资可以翻倍\")\n",
+      "file_name": "理财收益.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "s<20000",
+            "20000>s"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "1+0.039",
+            "0.039+1",
+            "1.039"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "year"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q174",
+      "folder": "174",
+      "title": "174 · 圆周长面积",
+      "knowledge": "变量",
+      "description": "完善下面“已知圆半径r厘米，求圆周长和面积”的程序，结果保留两位小数。",
+      "template": "import math\nr = float(input(\"请输入圆的半径：\"))\nl = 2 * math.pi * ①\ns = math.pi*r*r\nprint(\"半径为\", r, \"的圆周长为：\", round( ② , 2), \"厘米\")\nprint(\"半径为\", r, \"的圆面积为：\", round( ③ , 2), \"平方厘米\")",
+      "file_name": "圆周长面积.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "r"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "l"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q177",
+      "folder": "177",
+      "title": "177 · 飞船速度",
+      "knowledge": "转换函数，条件表达式，分支语句",
+      "description": "下面是一段根据飞船速度判断飞船能否升空的程序：当飞船速度v>=7.91千米/秒 时，输出“飞船成功飞行！”；否则输出 “飞船不能升空！”。",
+      "template": "v = ① (input(\"请输入速度(千米/秒):\"))\nif  ② :\n      print(\"飞船成功飞行！ \")\n③ :\n      print(\"飞船不能升空！ \")\n",
+      "file_name": "飞船速度.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "v>=7.91",
+            "7.91<=v"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q178",
+      "folder": "178",
+      "title": "178 · 素数",
+      "knowledge": "range函数，条件表达式",
+      "description": "素数是指一个大于1，且除了1和它本身外，没有其它因子的自然数。请找出100以内所有的素数。",
+      "template": "for i in range(2, 100):\n    flag = 1     # 默认i是素数\n    for j in range( ① , int(i**0.5)+1):\n        if i %  ② == 0:\n            flag = 0\n            break\n    if flag ==  ③ :\n        print(i, end=\" \")\n",
+      "file_name": "素数.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "2"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "j"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q179",
+      "folder": "179",
+      "title": "179 · F438",
+      "knowledge": "表达式，分支语句、变量",
+      "description": "小茗的校园非常大，如果骑自行车去办事，骑车速度为3米/秒，另外，找车、开锁、停车还需要50秒；若改为步行，则速度为1.2米/秒。现输入办事需要行走的距离，判断骑车快还是走路快。如果骑车快，输出“Bike”，如果走路快，输出“Walk”，如果一样快，则输出“All”。",
+      "template": "x = int(input(\"请输入办事要行走的距离：\"))\nB = ①  +50     # 计算骑自行车所需时间\nW = x/1.2\nif B == W:\n    print(\"All\")\n②   W<B: \n    print(\"Walk\")\nelse: \n    print(\" ③ \")\n",
+      "file_name": "F438.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "x/3"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "Bike"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q181",
+      "folder": "181",
+      "title": "181 · 课外活动",
+      "knowledge": "输入函数，分支语句，条件表达式",
+      "description": "学校课外活动评价分为A、B、C、D四个等第，输入等第，输出相应的评语，A是“很棒”，B是“做得好”，C是“您通过了”，D是“继续加油”。如果输入其他字符，则显示“无效的成绩”。",
+      "template": "grade = ①  (\"请输入成绩等第：\")\nif grade == \"A\":\n    print(\"很棒\")\n②    grade == \"B\":\n    print(\"做得好\")\nelif grade == \"C\":\n    print(\"您通过了\")\nelif ③:\n    print(\"继续加油\")\nelse:\n    print(\"无效的成绩\")\n",
+      "file_name": "课外活动.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "input"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "grade==\"D\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q189",
+      "folder": "189",
+      "title": "189 · D1-8",
+      "knowledge": "输入函数，表达式，round函数",
+      "description": "完善“已知圆半径为r厘米，求圆周长和面积”的程序，结果保留两位小数。",
+      "template": "import math\nr = float( ①   (\"请输入圆的半径：\"))\nl = 2 * math.pi * r\ns = math.pi * ②\nprint(\"半径为\", r, \"的圆周长为：\", round(l, 2), \"厘米\")\nprint(\"半径为\", r, \"的圆面积为：\", round(s,  ③ ), \"平方厘米\")\n",
+      "file_name": "D1-8.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "input"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "r*r"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q190",
+      "folder": "190",
+      "title": "190 · F453",
+      "knowledge": "表达式，round函数",
+      "description": "一家商场在降价促销，如果购买金额50-100元(包含50元和100元)之间则九折优惠，如果购买金额大于100元则八折优惠，50元以内则不享受任何优惠。编写程序，输入购买价格，输出最终支付金额，保留一位小数。",
+      "template": "price = float(input(\"请输入购买金额:\"))\nif  price >= 50 and price <= 100:\n    print(\"您最终支付金额为:\", round( ① , 1))\nelif    price > 100:\n    print(\"您最终支付金额为:\", round( ② , 1))\nelse:\n    print(\"您最终支付金额为:\", round( ③ , 1))\n",
+      "file_name": "F453.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "price*0.9"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "price*0.8"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "price"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q191",
+      "folder": "191",
+      "title": "191 · F457",
+      "knowledge": "分支语句，变量",
+      "description": "请你帮老师设计一个程序，根据学生的成绩自动显示对应等级，要求利用条件运算符的嵌套来完成。学习成绩>=90分的同学用A表示，60-89分之间的用B表示，60分以下的用C表示。",
+      "template": "s = int(input('请输入成绩:'))\n①  s >= 90:\n    grade = 'A'\n②  s >= 60:\n    grade = 'B'\nelse:\n    grade = 'C'\nprint( ③ )\n",
+      "file_name": "F457.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "if"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "grade"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q192",
+      "folder": "192",
+      "title": "192 · F1",
+      "knowledge": "关系表达式，变量",
+      "description": "试编程判断某年是否为闰年。\n闰年判断条件：年份能被400整除或者年份能被4整除且不能被100整除。\n例如：2000年和1980年是闰年，1900年不是闰年。",
+      "template": "x = int(input(\"请输入年份：\"))\nif x % 400 == 0  ①  (x % 100 != 0  ②  x % 4 == 0):\n    print(\"%d年是闰年\" % x)\nelse:\n    print(\"%d年不是闰年\" %  ③ )\n",
+      "file_name": "F1.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "or"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "and"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "x"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q193",
+      "folder": "193",
+      "title": "193 · 闰年",
+      "knowledge": "条件表达式，分支语句",
+      "description": "试编程判断某年是否为闰年。\n闰年判断条件：年份能被400整除或者年份能被4整除且不能被100整除。\n例如：2000年和1980年是闰年，1900年不是闰年。",
+      "template": "x = int(input(\"请输入年份：\"))\nif  ① == 0 or (x % 100  ②  0 and x % 4 == 0):\n    print(\"%d年是闰年\" % x)\n③ :\n    print(\"%d年不是闰年\" % x)\n",
+      "file_name": "闰年.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "x%400"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "!="
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q194",
+      "folder": "194",
+      "title": "194 · 闰年",
+      "knowledge": "转换函数，条件表达式，变量",
+      "description": "试编程判断某年是否为闰年。\n闰年判断条件：年份能被400整除或者年份能被4整除且不能被100整除。\n例如：2000年和1980年是闰年，1900年不是闰年。",
+      "template": "x =  ① (input(\"请输入年份：\"))\nif x % 400 == 0 or (x % 100 != 0 and  ② ):\n    print(\"%d年是闰年\" %  ③ )\nelse:\n    print(\"%d年不是闰年\" % x)\n",
+      "file_name": "闰年.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "x%4==0"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "x"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q195",
+      "folder": "195",
+      "title": "195 · 预约",
+      "knowledge": "变量，运算符，分支语句",
+      "description": "简易门禁系统：模拟进门欢迎程序，要求只有提前预约（输入Y或者y）才能进入，此外任何情况都需要改天预约。",
+      "template": "#简易门禁系统\nxm = input(\"您叫什么名字？\")\nprint(\"欢迎您！\",   ①  )             # 欢迎来访者\napp = input(\"您提前预约了吗？(Y/N)\")\nif app == \"Y\"   ②   app == \"y\":     # 输入\"Y\"或者\"y\"\n    print(\"您请进！\")\n③ :\n    print(\"请您预约后再来，谢谢！\")",
+      "file_name": "预约.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "xm"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "or"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q196",
+      "folder": "196",
+      "title": "196 · 简易打车计费器",
+      "knowledge": "转换函数，条件表达式，round函数",
+      "description": "简易打车计费器：要求输入路程后，输出付款金额。规则是行驶路程3公里以内打车费用为11元，3公里以上，每增加1公里2.4元，结果保留一位小数。",
+      "template": "#简易打车计费器\nd =   ①  (input(\"请输入打车距离：\"))\nif    ②  :           # 3公里以内（包括3公里）\n    fy = 11\nelse:\n    fy = 11+(d-3)*2.4\nprint(\"应付款金额为：\", round(  ③  ,  ④  ))        # 保留一位小数\n",
+      "file_name": "简易打车计费器.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "d<=3",
+            "3>=d"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "fy"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q197",
+      "folder": "197",
+      "title": "197 · 简易加减运算器",
+      "knowledge": "条件表达式，表达式，变量",
+      "description": "简易加减运算器：实现两个整数加减。",
+      "template": "#简易加减运算器\na = int(input(\"输入第一个数：\"))\nb = int(input(\"输入第二个数：\"))\nfh = input(\"输入运算符：\")\nif fh   ①  :\n    c = a+b\nelse:\n    c =  ②  \nprint(\"结果是：\",   ③  )\n",
+      "file_name": "简易加减运算器.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "==\"+\""
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "a-b"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q199",
+      "folder": "199",
+      "title": "199 · 区间测速计算器",
+      "knowledge": "表达式，条件表达式，分支语句",
+      "description": "区间测速计算器：输入区间距离、区间最高平均限速与行驶实际所用时间，显示在区间内是否超速。",
+      "template": "#区间测速计算器\nd = float(input(\"请输入测速区间距离(公里）：\"))\nv1 = float(input(\"请输入该区间平均最高时速（公里/每小时)：\"))\nt = float(input(\"请输入您在此区间的行驶时间（分钟）：\"))\nv2 =   ①               # 计算平均时速\nif   ②  :              # 行驶速度大于限速算超速\n    print(\"您超速了，安全行驶很重要！\")\n③ :\n    print(\"恭喜您，未超速！\")\n",
+      "file_name": "区间测速计算器.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "d/t*60",
+            "60*d/t"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "v2>v1",
+            "v1<v2"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q200",
+      "folder": "200",
+      "title": "200 · 超速扣分",
+      "knowledge": "表达式，分支语句",
+      "description": "超速扣分提示器：输入在某区间的平均时速，判断扣分情况。某区间测试平均最高时速为120，车速超过限定时速20%以下不扣分；车速超过限定时速20%以上且50%以下，扣6分；车速超过限定时速50%以上，扣12分。",
+      "template": "#超速扣分提示器\nv = float(input(\"请输入区间行驶的平均时速（公里/每小时)为:\"))\n① = (v-120)/120      # 超速比例：实际平均时速与最高限速差除最高时速\nif r <= 0.2:           # 包含20%\n    print(\"不扣分\")\nelif 0.2 < r and   ②  :            # 包含50%\n    print(\"扣6分，行车安全第一位！\")\n③ :\n    print(\"扣12分，太危险了！\")\n",
+      "file_name": "超速扣分.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "r"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "r<=0.5"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q202",
+      "folder": "202",
+      "title": "202 · 抽奖",
+      "knowledge": "输入函数，条件表达式，分支语句",
+      "description": "抽奖活动：某商场周年庆组织抽奖活动，每位顾客有1次抽奖机会，顾客从1-5之间选择任意整数，如果输入3则中奖，否则不中奖，请模拟抽奖过程。",
+      "template": "a = int(   ①   (\"请输入1-5之间的任意整数：\"))\nif   ②  :\n  print(\"恭喜你，中奖啦！\")\n③ :\n  print(\"对不起，未中奖！\")\n",
+      "file_name": "抽奖.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "input"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "a==3",
+            "3==a"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q203",
+      "folder": "203",
+      "title": "203 · 菜价计算器",
+      "knowledge": "输入函数，表达式，变量",
+      "description": "菜价计算器：奶奶年纪大了，去菜场买菜总是精打细算，但又常常出错，小赵为奶奶在手机上设计了一款简易计算器。",
+      "template": "a = float(  ①  (\"请输入每千克菜的价格（元）：\"))\nb = float(input(\"请输入重量（千克）：\"))\nc =   ②  \nprint(\"本次总价为：\",  ③  , \"元\")\n",
+      "file_name": "菜价计算器.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "input"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "a*b",
+            "b*a"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q204",
+      "folder": "204",
+      "title": "204 · 空气质量状况判断",
+      "knowledge": "输入函数，条件表达式，分支语句",
+      "description": "空气污染指数与空气质量状况对应关系如下：\n\n| 空气污染指数 | 空气质量情况 |\n| --- | --- |\n| 0-50 | 优 |\n| 51-100 | 良 |\n| 大于100 | 有污染 |",
+      "template": "zs = int(  ①  (\"请输入空气污染指数数值(整数)：\"))\nif zs <= 50:\n    print(\"优\")\nelif zs > 50  ②  :\n    print(\"良\")\n③ :\n    print(\"有污染\")\n",
+      "file_name": "空气质量状况判断.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "input"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "and zs<=100",
+            "and 100>=zs"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q205",
+      "folder": "205",
+      "title": "205 · 数字盲盒游戏",
+      "knowledge": "转换函数，条件表达式，分支语句",
+      "description": "爸爸和明明玩数字盲盒游戏，盲盒里有1-6六个数字的球，他们约定谁拿出的数字大，谁就赢。",
+      "template": "D = int(input(\"爸爸的数字是（1-6）：\"))\nM =   ①  (input(\"明明的数字是（1-6）：\"))\nif (D > M):\n    print(\"爸爸赢啦！\")\nelif (  ②  ):\n    print(\"明明赢啦！\")\n③ :\n    print(\"平局啦！\")\n",
+      "file_name": "数字盲盒游戏.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "D<M",
+            "M>D"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q206",
+      "folder": "206",
+      "title": "206 · 背单词计划",
+      "knowledge": "条件表达式，累加器",
+      "description": "小李为自己制定了一项背单词计划，第一天背1个单词，以后每天都比前一天多背1个单词，他想知道用30天总共可以背多少个单词？请根据要求，",
+      "template": "sum = 0\nindex = 1    # 记录背单词的天数\nn = 30\nwhile   ①   <= n:\n    sum =   ②   +index\n    index =   ③  \nprint(\"记住的单词总量是\", sum)\n",
+      "file_name": "背单词计划.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "index"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "sum"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "index+1",
+            "1+index"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q210",
+      "folder": "210",
+      "title": "210 · 勾股定理求斜边长",
+      "knowledge": "转换函数，表达式，变量",
+      "description": "输入直角三角形的两个直角边a、b，利用数学公式（见下图）求斜边c的长度。",
+      "template": "#勾股定理求斜边长\na=   ①  (input(\"请输入直角边a的长度：\"))\nb= float(input(\"请输入直角边b的长度：\"))\nc=   ②        \nprint(\"斜边长为：\",  ③  )\n",
+      "file_name": "勾股定理求斜边长.py",
+      "images": [
+        "q210_inline7.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "(a**2+b**2)**0.5",
+            "(b**2+a**2)**0.5",
+            "(a*a+b*b)**0.5",
+            "(b*b+a*a)**0.5"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q211",
+      "folder": "211",
+      "title": "211 · 数学函数运算",
+      "knowledge": "转换函数，表达式，变量",
+      "description": "利用Python实现数学里的函数运算：f(x)=5x3+3（x为整数）。",
+      "template": "x=   ①  (input(\"输入x：\"))\nz=   ②      \nprint('f(%d)=%d'%(x,  ③  ))\n",
+      "file_name": "数学函数运算.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "5*x**3+3",
+            "x**3*5+3",
+            "3+5*x**3",
+            "3+x**3*5"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "z"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q212",
+      "folder": "212",
+      "title": "212 · 幂运算",
+      "knowledge": "range函数，累乘器，变量",
+      "description": "利用python实现计算某个正整数x的n次方。",
+      "template": "#计算正整数x的n次方\nx = int(input(\"输入一个正整数作为底数:\"))\nn = int(input(\"输入一个正整数作为指数:\"))\np = 1        \nfor i in range(1,  ①  ):\n    p =   ②     \t\t\t\nprint(x,\"的\",n,\"次方结果为：\",  ③  )\n",
+      "file_name": "幂运算.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "n+1"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "p*x",
+            "x*p"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "p"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q218",
+      "folder": "218",
+      "title": "218 · 等差数列",
+      "knowledge": "转换函数，表达式，变量",
+      "description": "等差数列求末项的公式为：末项=首项+(项数-1)×公差，用符号表示为an=a1+(n-1)d，an表示末项，a1表示首项，n表示项数，d表示公差，某个等差数列公差为4，输入首项和项数，编程计算出等差数列的n项值。\n\nd = 4",
+      "template": "d = 4\na1 = float(input(\"请输入等差数列的首项值：\"))          # a1为等差数列首项值\nn =   ①  (input(\"请输入等差数列的项数：\"))             # n为等差数列项数\nan =   ②                                           # an为等差数列n项值\nprint(\"此等差数列第\",n ,\"项的值为：\",  ③  )\n",
+      "file_name": "等差数列.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "a1+(n-1)*d",
+            "a1+d*(n-1)",
+            "(n-1)*d+a1",
+            "d*(n-1)+a1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "an"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q219",
+      "folder": "219",
+      "title": "219 · 自由落体",
+      "knowledge": "转换函数，表达式，变量",
+      "description": "自由落体运动位移与时间的关系公式是h=(gt2)/2，输入任意的高度值，计算出小球落地的时间。\n\ng = 9.8                                    # 重力加速度g以9.8m/s2",
+      "template": "g = 9.8                                    # 重力加速度g以9.8m/s2\nh =   ①  (input(\"请输入小球落地的初始高度：\"))         # 小球初始高度值h\nt =   ②                                            # t为小球落地时间\nprint(\"小球落地的时间为：\" ,  ③  )\n",
+      "file_name": "自由落体.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "(2*h/g)**0.5",
+            "(h*2/g)**0.5"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "t"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q220",
+      "folder": "220",
+      "title": "220 · 身份验证",
+      "knowledge": "变量，条件表达式，分支语句",
+      "description": "进入某学习资源平台需要输入正确的用户名、密码才能浏览，如果验证密码正确则允许浏览，否则显示身份验证失败，测试的用户名为admin，密码为112233。",
+      "template": "①   = input(\"请输入您的用户名：\")                 \npassword = input(\"请输入您的密码：\")       \n# 用户名是admin且密码是112233则身份验证成功否则身份验证失败\nif  name == \"admin\" and   ②  :\n    print(\"身份验证成功!\")\n③ :\n    print(\"身份验证失败!\")      #身份验证失败!\n",
+      "file_name": "身份验证.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "name"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "password==\"112233\"",
+            "\"112233\"==password"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q221",
+      "folder": "221",
+      "title": "221 · 字符串长度",
+      "knowledge": "输入函数，计数循环的取值范围，累加器",
+      "description": "设计程序，输入一个字符串，编程将字符串中的字符依次输出，最后计算输出此字符串的长度。",
+      "template": "zfc =   ①  (\"请输入一个字符串: \")                \ncount = 0         \nfor i in   ②  :\n    count +=   ③     \n    print(i)\nprint(\"您输入的字符串长度是：\",count)\n",
+      "file_name": "字符串长度.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "input"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "zfc"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q225",
+      "folder": "225",
+      "title": "225 · 打印三位数",
+      "knowledge": "转换函数，初值，表达式，变量",
+      "description": "编程实现输入正整数n，打印输出所有符合各位数上的数字和为n的三位数。例如输入n的值13，其中三位数“247”各位数的数字和为2+4+7=13，符合条件则输出247。",
+      "template": "n =   ①  (input())  #组成三位数的和为n，n<28\nprint(\"符合条件的三位数：\")\ni =   ②             #设置i的初始值为最小三位数\nwhile i < 1000:\n    a =   ③           #取个位数字\n    b = i//10%10      #取十位数字\n    c = i//100        #取百位数字\n    if a+b+c == n:\n        print(  ④  ,end = \"  \")      #打印时，不换行\n    i += 1      \nprint(\"查找结束！\")\n",
+      "file_name": "打印三位数.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "100"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "i%10"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "i"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q226",
+      "folder": "226",
+      "title": "226 · 饮酒驾车判定",
+      "knowledge": "条件表达式，分支语句，输出函数",
+      "description": "编程实现输入检测值，输出饮酒驾车判定。《车辆驾驶人员血液、呼气酒精含量阈值与检验》国家标准（GB19522-2004）规定：驾驶员血液中的酒精含量大于或等于80mg/100ml的驾驶行为属于醉驾；驾驶员血液中的酒精含量大于或等于20mg/100ml小于80mg/100ml的驾驶行为可以认定为酒驾。",
+      "template": "n = int(input(\"请输入每100ml血液酒精含量值（mg）:\"))\nif   ①  :\n    print(\"您已醉驾！\")\n②   n>=20:\n    print(\"您已酒驾！\")\nelse:\n    ③  (\"正常，请小心驾驶！\")\n",
+      "file_name": "饮酒驾车判定.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "n>=80",
+            "80<=n"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "print"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q227",
+      "folder": "227",
+      "title": "227 · 购衣推荐",
+      "knowledge": "运算符，分支语句",
+      "description": "编程实现购衣推荐。国际标准服装尺码对照表(部分)如下：\n\n**男装（衬衫）**\n\n| 中国 | 36-37 | 38-39 | 40-42 | 43-44 |\n| --- | --- | --- | --- | --- |\n| 国际 | S | M | L | XL |",
+      "template": "n = int(input(\"请输入中国码:\"))\nif n == 36   ①   n == 37:\n    print(\"推荐国际码:S\")\nelif n   ②   [38,39]:\n    print(\"推荐国际码:M\")\nelif  n>=40   ③   n<=42:\n    print(\"推荐国际码:L\")\nelif  43<=n<=44:\n    print(\"推荐国际码:XL\")\n④ :\n    print(\"抱歉，无法推荐！\")\n",
+      "file_name": "购衣推荐.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "or"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "in"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "and"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "else"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q230",
+      "folder": "230",
+      "title": "230 · 反向输出",
+      "knowledge": "转换函数，表达式",
+      "description": "编程实现输入一个正整数n， 反向输出。例如输入正整数：100，输出：001。",
+      "template": "n =   ①  (input())       #输入正整数n\nwhile n>0:\n    a =   ②              #取个位数\n    print(a,end='')      #输出a不换行\n    n =   ③              #去掉n的个位\n",
+      "file_name": "反向输出.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n%10"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "n//10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q231",
+      "folder": "231",
+      "title": "231 · 计数器程序",
+      "knowledge": "初值，条件表达式，累加器",
+      "description": "请你编写一个计数器程序，要求每行输入一个字符串，遇到字符串“#”结束输入，统计输入了多少个字符串（不含“#”）并输出结果。例如运行结果如下：",
+      "template": "a = input()\t\t    #输入一个字符串\ncnt =   ①  \t\t\t#计数器\nwhile a !=   ②  :\n    cnt +=   ③      \n    a = input()    \nprint(cnt)\n",
+      "file_name": "计数器程序.py",
+      "images": [
+        "q231_132.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "\"#\""
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q232",
+      "folder": "232",
+      "title": "232 · 计算平均身高",
+      "knowledge": "计数循环，累加器，表达式",
+      "description": "编程求班级同学的平均身高。输入班级人数n（n<=100）,接下来每行输入一位同学的身高（单位：厘米）。计算这n位同学的平均身高并输出（保留2位小数，单位：厘米）。",
+      "template": "n = int(input())\t\t   #输入人数\ns = 0\nfor i   ①   range(n):\n    h = float(input())\t   #输入每位同学的身高\n    s +=   ②      \t           #身高和\ns =   ③                        #计算平均身高\nprint(\"%.2f\" %s)\t       #保留2位小数输出变量s的值\n",
+      "file_name": "计算平均身高.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "in"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "h"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s/n"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q233",
+      "folder": "233",
+      "title": "233 · 累加计算",
+      "knowledge": "初值，range函数，条件表达式，累加器",
+      "description": "输入两个正整数a和b，以空格间隔，将正整数a和b之间（包括a和b）能被17整除的数累加，输出累加的结果。例如输入“10 51”，输出“102”。",
+      "template": "a,b = map(int,input().split())\t\t#输入a和b，以空格隔开\ns =   ①                          #给累加变量赋初值\nfor i in range(a,  ②  ):\n    if   ③   == 0:\n        s +=   ④      \nprint(s)\n",
+      "file_name": "累加计算.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "b+1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "i%17"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "i"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q234",
+      "folder": "234",
+      "title": "234 · 求阶乘的和",
+      "knowledge": "累乘器，累加器",
+      "description": "给定正整数n，求阶乘的和（即求1!+2!+3!+ … +n!）。例如输入：5，输出：153。",
+      "template": "n = int(input())\nans =   ①      \t\t\t#变量记录阶乘和的结果\ns = 1\t\t\t\t    #变量记录当前阶乘的结果\nfor i in range(1,  ②  ):\t\n    s =   ③      \t\t        #求某个数的阶乘\n    ans +=   ④      \t\t    #求阶乘和\nprint(ans)\n",
+      "file_name": "求阶乘的和.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n+1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s*i",
+            "i*s"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q315",
+      "folder": "315",
+      "title": "315 · 米尺转换",
+      "knowledge": "转换函数，表达式",
+      "description": "长度单位米也称公尺（M），我国民间常用尺，即市尺（C），一米等于三尺。实现功能：输入数值，进行米和市尺的长度转换。",
+      "template": "mode = input(\"请输入转换方式:\\n(c2m表示尺转换成米，m2c表示米转换成尺)\\n\")  \ndata =① (input(\"请输入长度值:\"))\nif mode == 'c2m':\n    m =②/ 3\n    print (data,\"尺=\",m,\"米\")\nelse:\n    c=③\n    print(data,\"米=\",c,\"尺\")\n",
+      "file_name": "米尺转换.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "data"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "data*3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q322",
+      "folder": "322",
+      "title": "322 · 三角形",
+      "knowledge": "初值，变量，累加器",
+      "description": "利用嵌套的for循环，用字母T输出一个直角三角形。该三角形的最窄处是一个字符，最宽处是7个字符。效果如下：\nT\nTT\nTTT\nTTTT\nTTTTT\nTTTTTT\nTTTTTTT\n\nfor i in range(1,①):\n    s = \"\"\n    for j in range(0,②):\n         ③=\"T\"\n    print ( s )",
+      "template": "for i in range(1,①):\n    s = \"\"\n    for j in range(0,②):\n         ③=\"T\"\n    print ( s )\n",
+      "file_name": "三角形.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "8"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "i"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s+"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q326",
+      "folder": "326",
+      "title": "326 · 幸运号码",
+      "knowledge": "初值，累加器，条件表达式",
+      "description": "某电视台要从拨打热线电话的观众中选取一批幸运观众，输入一个电话号码，并将号码中至少有3个6的确定为幸运号码。",
+      "template": "# 输入电话号码\nphone_num = input(\"请输入电话号码:\")\ncount =①\nfor i in phone_num:\n    if i == '6':\n        ②= 1\n# 判断“6”是否至少有3 个 \nif ③:\n    print(phone_num, \"是幸运号码!\")\nelse:\n    print(phone_num, \"不是幸运号码。\")\n",
+      "file_name": "幸运号码.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "count+"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "count>=3",
+            "3<=count"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q338",
+      "folder": "338",
+      "title": "338 · 数列递归题",
+      "knowledge": "自定义函数，表达式，代入函数",
+      "description": "数列a中的数据如下，1,2,3,5,8,13……请观察数列规律。用自定义函数实现以下功能：从键盘读入项数n，输出该项对应的数值。",
+      "template": "def a(①):\n    if x==1:\n        an=1\n    elif x==2:\n        an=2\n    else:\n        an=a(x-1)+②\n    return an\nn=int(input('请输入项数n：'))\nprint(a(③))\n",
+      "file_name": "数列递归题.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "x"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "a(x-2)"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "n"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q339",
+      "folder": "339",
+      "title": "339 · 2023CA221",
+      "knowledge": "转换函数，表达式，变量",
+      "description": "已知一个数列{an}的通项公式是2n/(n+1)，求第n项的值。例如输入“3”，输出“第 3 项值为 1.5”。",
+      "template": "n=①(input(\"请输入正整数n：\"))     # 输入正整数n\nan=(②)/(n+1)                     # 计算an的值\nprint('第',③,'项值为',an)        # 输出an的值\n",
+      "file_name": "2023CA221.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "n*2"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "n"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q341",
+      "folder": "341",
+      "title": "341 · 完全数 (2025)",
+      "knowledge": "初值，条件表达式，变量",
+      "description": "如果一个大于1的自然数，恰好等于它的因子之和（不含本身），如28=1+2+4+7+14，则该数被称为完全数。功能：请输出100以内所有的完全数。",
+      "template": "def wanquanshu(x):\n    s=①      #s为因子之和\n    for i in range(1,x):        \n        if x%i==0:\n            s=s+i            \n    if  ② :\n        print(x)\n\nfor j in range(2,101):\n    wanquanshu(③)\n\n        \n",
+      "file_name": "完全数 (2025).py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "s==x"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "j"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q342",
+      "folder": "342",
+      "title": "342 · 2023CA223",
+      "knowledge": "条件表达式，分支语句，round函数",
+      "description": "药品用法，一到十二岁的儿童患者，每日每公斤体重20毫克，分三次服用；成人及十二岁(不含)以上儿童，推荐剂量为0.2-0.4克，一日三次。请编写程序实现药量提示。",
+      "template": "age=int(input('患者年龄：'))     #输入患者年龄\nif ①:\n    d='0.2-0.4'\n②:\n    w=int(input('儿童体重（公斤）：'))     #输入患者公斤数\n    d=③(0.02*w/3,3)          #计算药量并保留3位小数\nprint('每次',d,'克，一日三次')\n",
+      "file_name": "2023CA223.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "age>12"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "else"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "round"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q343",
+      "folder": "343",
+      "title": "343 · 反向输出字符串",
+      "knowledge": "计算循环迭代对象",
+      "description": "请补全模板中的代码填空。",
+      "template": "a=input(\"输入一个字符串：\")\nopp_a=\"\"\t      #定义一个空字符串用来装反向\nlist1=[]\nfor i in ①:       \n    list1.append(i)\nlist1.reverse()       #列表反向\nfor j in ②:\t      #反向的列表元素重新组合成字符串\n    opp_a=③          \nprint(④)            \n",
+      "file_name": "反向输出字符串.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "a"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "list1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "opp_a+j"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "opp_a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q344",
+      "folder": "344",
+      "title": "344 · 2023CB225",
+      "knowledge": "变量、算术运算符",
+      "description": "输入圆的半径r，计算它的周长和面积并输出。\n\npi=3.14",
+      "template": "pi=3.14\nr=float(input(\"请输入圆的半径：\"))\nc=2*①*r                   # 计算圆的周长c\ns=pi*r②2                  # 计算圆的面积s\nprint(\"周长是\",c,\"面积是\",③)    # 输出圆的周长c和面积s\n",
+      "file_name": "2023CB225.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "pi"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "**"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q346",
+      "folder": "346",
+      "title": "346 · 奇偶",
+      "knowledge": "转换函数，条件表达式，变量",
+      "description": "提示“输入一个整数：”，判断奇偶数，输出结果。",
+      "template": "x= ① (input(\"输入一个整数:\"))\nif x ② 2==1:\n    print(x,\"是奇数\")\nelse:\n    print( ③ ,\"是偶数\")\n",
+      "file_name": "奇偶.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "%"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "x"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q351",
+      "folder": "351",
+      "title": "351 · 字符出现次数",
+      "knowledge": "迭代对象，累加器，条件表达式",
+      "description": "统计从键盘输入的西文字符串中特定字符出现的次数。",
+      "template": "msg=input('请输入西文字符串：')\nletter=input('请输入要统计的特定字符一个：')\nnum=0\nfor i in ①:\n    if ②:\n        num+③\nprint(\"该字符出现的次数为：\",④,\"次\")\n",
+      "file_name": "字符出现次数.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "msg"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "i==letter"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "=1"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "num"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q356",
+      "folder": "356",
+      "title": "356 · 2023CA233",
+      "knowledge": "range函数，表达式，round函数",
+      "description": "上海黄金交易所周一至周五交易，已知7月21日周五当日金价为485.03元/克，7月24日至7月28日日张幅分别为0.08%，-0.65%，0.45%，0.25%，-0.83%。编程计算7月28日当日金价约为多少元/克（小数点后保留两位小数）。",
+      "template": "rate=[0.0008,-0.0065,0.0045,0.0025,①]\nprice=458.03\nfor i in range(②):  #此处只填一个数\n    price=price*(③)\n    price=round(price,④)  #保留2位小数\nprint(price)\n    \n",
+      "file_name": "2023CA233.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "-0.0083"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "5"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "1+rate[i]"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q360",
+      "folder": "360",
+      "title": "360 · 2023CB238",
+      "knowledge": "range函数，表达式",
+      "description": "猴子吃桃问题：猴子第一天摘下若干个桃子，当即吃了一半，还不瘾，又多吃了一个；第二天早上又将剩下的桃子吃掉一半，又多吃了一个。以后每天早上都吃了前一天剩下的一半零一个。到第10天想吃时只剩下1个桃子，求第一天共摘了多少个桃子？\n\ns=1",
+      "template": "s=1\nfor i in ①(9):\n   s=(②)*2\nprint(\"第一天共摘的桃子数目为：\",③)\n",
+      "file_name": "2023CB238.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "range"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "s+1"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q361",
+      "folder": "361",
+      "title": "361 · 最大公约数",
+      "knowledge": "自定义函数的返回结果，转换函数，代入函数",
+      "description": "辗转相除（欧几里得）算法是用来求两个正整数最大公约数的算法。古希腊数学家欧几里得在其著作《The Elements》中最早描述了这种算法，所以被命名为欧几里得算法。",
+      "template": "def gcd(m,n): \t\t#递归定义函数，求m和n的最大公约数\n    if m%n==0: \t\t#m可以被n整除\n        return ① \t#求得最大公约数\n    else:\n        return gcd(n,m%n)\n    \na=②(input('请输入第一个正整数：')) \nb=int(input('请输入第二个正整数：'))\nprint(gcd(a,③))\n",
+      "file_name": "最大公约数.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "n"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q364",
+      "folder": "364",
+      "title": "364 · 阶乘和",
+      "knowledge": "条件表达式，返回结果，range函数，代入函数",
+      "description": "已知：从1到n的连续自然数相乘的积，叫做n的阶乘，用符号n！表示。如5！=1*2*3*4*5。，求1！+2！+...+n！（n的值为正整数，从键盘输入）",
+      "template": "def fact(x):    #定义函数\n        if  ① :\n                return 1\n        else:\n                return ②\ns = 0\nn = int(input(\"请输入n：\"))\nfor i in  range(1, ③ ):\n        s=s+ ④          #调用函数\nprint(s)\n",
+      "file_name": "阶乘和.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "x==0 or x==1"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "x*fact(x-1)"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "n+1"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "fact(i)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q367",
+      "folder": "367",
+      "title": "367 · 2023BA43",
+      "knowledge": "转换函数，分支语句，表达式",
+      "description": "已知实数x、y关系如下：（见下图），根据输入实数x，计算y的值。",
+      "template": "x = ①(input(\"输入实数x= \")) \n② x <= 0 : \n    y = 2 **(③) - 1 \nelse : \n    y = x **(1 / 2)\nprint(\"y= \" , y)\n",
+      "file_name": "2023BA43.py",
+      "images": [
+        "q367_inline9.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "if"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "-x"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q369",
+      "folder": "369",
+      "title": "369 · 求解",
+      "knowledge": "条件表达式，分支语句，表达式，输出函数",
+      "description": "已知实数x、y关系如下：（见下图），输入实数x，计算y的值。",
+      "template": "x = float(input(\"输入实数x= \")) \nif x ① 0 : \n    y = x - 5 \n② x<1 : \n    y = x + 5\nelse:\n    y= ③ + 8\n④(y)\n",
+      "file_name": "求解.py",
+      "images": [
+        "q369_inline8.png"
+      ],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "<="
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "elif"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "-2*x",
+            "x*(-2)"
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "print"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q374",
+      "folder": "374",
+      "title": "374 · 年终绩效",
+      "knowledge": "转换函数，条件表达式，输出函数",
+      "description": "某公司销售部门需要将本部门的每个员工的年终绩效总分换算成“优秀、合格、不合格”三个等级，其中90分（包含90分）以上为“优秀”，大于等于60分并且小于90分为“合格”，小于60分为“不合格”。编程实现输入一个员工的年终绩效总分（可能带小数），输出相应的等级。",
+      "template": "zf= ①  (input(\"请输入绩效总分：\"))\nif  ②   :\n    print(\"优秀\")\nelif  zf>=60 :\n    print(\"合格\")\nelse:    \n    ③\n",
+      "file_name": "年终绩效.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "float"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "zf>=90",
+            "90<=zf"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "print(\"不合格\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q375",
+      "folder": "375",
+      "title": "375 · 2023BB50",
+      "knowledge": "初值，条件表达式，变量",
+      "description": "编程实现以下功能：系统随机生成10个100以内的自然数，将其中所有的偶数相加，并输出结果。",
+      "template": "import random\ns=0\nfor i in range(1,①,1 ):         #此处填写一个数\n    x=random.randint(0,100)\n    print(x)\n    if ②:\n        s+=x\nprint(\"以上所有偶数的和为：\",③)\n    \n",
+      "file_name": "2023BB50.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "11"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "x%2==0"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q378",
+      "folder": "378",
+      "title": "378 · 2023BB52",
+      "knowledge": "条件表达式，表达式，变量",
+      "description": "乘坐飞机经济舱时，免费托运行李一般不得超过20公斤（含20公斤），超重部分按每公斤全票价的1.5%收取托运费用。编程计算经济舱行李托运费用。",
+      "template": "w=float(input(\"请输入行李的重量（公斤）：\"))\np=float(input(\"请输入票价（元）：\"))\nif  ①:\n    m=(w-20)*②\nelse:\n    m=0\nprint(\"行李托运费用为：\",③,\"元\")\n",
+      "file_name": "2023BB52.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "w>20"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "p*0.015"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q379",
+      "folder": "379",
+      "title": "379 · 2023BC48",
+      "knowledge": "转换函数，条件表达式，变量",
+      "description": "以下是计算运动心率的公式：\n男性最适宜运动心率的低值=（220-年龄-安静心率）×60%+安静心率\n女性最适宜运动心率的低值=（210-年龄-安静心率）×60%+安静心率\n输入年龄、性别、安静心率，计算最适宜的运动心率的低值。",
+      "template": "age = ①(input(\"请输入整数年龄：\"))\nHRrest =float(input(\"请输入安静心率：\"))\ngender =input(\"请输入性别（男/女）：\")     # 请输入 “男”、“女”，不包括双引号 \nif ②:\n  n = 220\nelse:\n  n = 210\nlow = (③-age-HRrest)*0.6+HRrest\nprint('最适宜运动心率的低值是：', low)\n",
+      "file_name": "2023BC48.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "int"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "gender ==\"男\""
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "n"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q381",
+      "folder": "381",
+      "title": "381 · 成绩等第",
+      "knowledge": "输入函数，条件表达式",
+      "description": "信息技术学科期末考试结束后，老师将学生的成绩转换成对应的等第。成绩对应等第：\n\n| 大于等于90分 | 优秀 |\n| --- | --- |\n| 小于90分且大于等于75分 | 良好 |\n| 小于75分且大于等于60分 | 合格 |\n| 小于60分且大于0分 | 不及格 |\n| 0分 | 缺考 |",
+      "template": "s=float(①(\"请输入分数：\"))\nif ②:\n    print(\"优秀\")\nelif s>=75:\n    print(\"良好\")\nelif ③:\n    print(\"合格\")\nelif s>0:\n    print(\"不及格\")\nelif s==0:\n    print(\"缺考\")\n\n",
+      "file_name": "成绩等第.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "input"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "s>=90",
+            "90<=s"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s>=60",
+            "60<=s"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q385",
+      "folder": "385",
+      "title": "385 · 孙子算经",
+      "knowledge": "初值，运算符，累加器",
+      "description": "中国古代经典数学著作《孙子算经》记录了这样一个问题：“今有物不知其数，三三数之剩二（除以3余2），五五数之剩三（除以5余3），问物几何？”现要统计一下，1000以内满足条件的所有整数。\n\ns=①",
+      "template": "s=①\nfor i in range(1001):\n    if i%3==2 ② i%5==3:\n        s=③\nprint(s,\"个\")\n        \n    \n",
+      "file_name": "孙子算经.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "and"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "s+1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q394",
+      "folder": "394",
+      "title": "394 · 统计字符",
+      "knowledge": "初值，迭代对象，条件表达式，累加器",
+      "description": "在Python程序中，使用“#”表示注释信息。输入一个字符串，统计其中含有多少个“#”，若不存在则输出 0。",
+      "template": "s=input(\"输入一个字符串：\")\nans=①\nfor ch in ② :\n    if ch ③ \"#\":\n        ans=④+1   #统计“#”个数\nprint(ans)\n",
+      "file_name": "统计字符.py",
+      "images": [],
+      "blanks": [
+        {
+          "label": "①",
+          "answers": [
+            "0"
+          ]
+        },
+        {
+          "label": "②",
+          "answers": [
+            "s"
+          ]
+        },
+        {
+          "label": "③",
+          "answers": [
+            "=="
+          ]
+        },
+        {
+          "label": "④",
+          "answers": [
+            "ans"
+          ]
+        }
+      ]
+    }
+  ]
+}

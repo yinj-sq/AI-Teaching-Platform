@@ -564,8 +564,9 @@ def student_flow(pb):
             pass
         sweep_tab(pb, f"学生端/chat:{name}", "#student-main")
 
-    # 其余标签页（网盘 / 作业）
-    for tid, txt in (("files", "☁️ 我的网盘"), ("assignments", "📋 我的作业")):
+    # 其余标签页（网盘 / 作业 / Python 题库）
+    for tid, txt in (("files", "☁️ 我的网盘"), ("assignments", "📋 我的作业"),
+                     ("python-bank", "🧪 Python 题库")):
         m = pb.mark()
         try:
             pg.locator(f".sidebar .nav-item[data-tab='{tid}']").first.click(timeout=5000)

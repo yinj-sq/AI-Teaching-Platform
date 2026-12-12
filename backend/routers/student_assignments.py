@@ -1,13 +1,16 @@
 """学生作业：查看、提交、查看批改结果。"""
 import os
+import time
 from pathlib import Path
 from datetime import datetime
+from urllib.parse import quote
 from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo import ReturnDocument
 from fastapi import APIRouter, Depends, HTTPException, Request
 from database import get_db
 from auth import get_current_student
+from utils import make_signed_token
 
 router = APIRouter(prefix="/student/assignments", tags=["student-assignments"])
 
@@ -157,6 +160,48 @@ def list_assignments(database=Depends(get_db), s: dict = Depends(get_current_stu
                     } if grading else None,
                 })
     return items
+
+
+@router.get("/{aid}/question")
+def get_question(aid: str, database=Depends(get_db), s: dict = Depends(get_current_student)):
+    """查看已发布作业的题目（含图片附件的临时访问 URL）。
+
+    V6.1：主观题与客观题共用。附件 URL 使用 30 分钟短效签名令牌，
+    仅为当前作业的附件签发，学生无需管理员权限即可查看题图。
+    """
+    aid_oid = _parse_object_id(aid, "assignment_id")
+    assignment = database["assignments"].find_one({"_id": aid_oid})
+    if not assignment or assignment.get("status") != "published":
+        raise HTTPException(404, "作业不存在或未发布")
+    if not _assignment_targets_student(assignment, s):
+        raise HTTPException(403, "该作业未分配给当前学生")
+
+    image_exts = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
+    items = []
+    urls = {}
+    for att in assignment.get("attachments") or []:
+        fid = str(att.get("id") or "")
+        name = str(att.get("name") or "")
+        if not fid:
+            continue
+        ext = Path(name).suffix.lower()
+        token = make_signed_token("attach", {"f": fid, "t": int(time.time())})
+        url = f"/admin/assignments/attachment/{quote(fid, safe='')}/public-raw?token={token}"
+        is_image = ext in image_exts
+        items.append({"id": fid, "name": name, "is_image": is_image, "url": url})
+        if is_image:
+            urls[fid] = url
+
+    return {
+        "id": aid,
+        "title": assignment.get("title", ""),
+        "description": assignment.get("description", ""),
+        "assignment_type": assignment.get("assignment_type", "programming"),
+        "due_date": assignment.get("due_date", ""),
+        "attachments": items,
+        "image_urls": urls,
+        "template_files": [{"name": tf.get("name", "")} for tf in assignment.get("template_files") or []],
+    }
 
 
 @router.post("/{aid}/submit", dependencies=[Depends(_limit_body)])

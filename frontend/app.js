@@ -26,7 +26,7 @@ const State = {
 
 const API_BASE = '';
 // 前端版本标识（与后端发布版本对齐，显示于页脚版权行与控制台）
-const APP_VERSION = '6.0.0';
+const APP_VERSION = '6.2.1';
 console.log(`[AI 教学平台] 前端版本 v${APP_VERSION}`);
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -723,6 +723,7 @@ async function renderStudent() {
           <div class="nav-item active" data-tab="chat">💬 AI 对话</div>
           <div class="nav-item" data-tab="files">☁️ 我的网盘</div>
           <div class="nav-item" data-tab="assignments">📋 我的作业</div>
+          <div class="nav-item" data-tab="python-bank">🧪 Python 题库</div>
           <div class="nav-sep"></div>
           <div class="model-search"><input id="model-q" placeholder="🔍 搜索模型" /></div>
           <div class="group-title" data-section="chat" style="cursor:pointer;"><span class="fold-icon">▾</span> 💬 通用对话</div>
@@ -6005,6 +6006,12 @@ function showStudentTab(tab) {
     if (modeTabs) modeTabs.style.display = 'none';
     if (mainArea) mainArea.style.display = '';
     renderStudentAssignments(mainArea);
+  } else if (tab === 'python-bank') {
+    modelGroups?.forEach(el => el.style.display = 'none');
+    if (navSep) navSep.style.display = 'none';
+    if (modeTabs) modeTabs.style.display = 'none';
+    if (mainArea) mainArea.style.display = '';
+    renderPythonBank(mainArea);
   }
 }
 
@@ -6642,6 +6649,10 @@ async function renderFileManager(c) {
 
   const openFile = async (path) => {
     const myStuGenForOpen = _stuTabGen;
+    // V6.1：作业里的 题目.md 改为打开“查看题目”面板（Markdown + 题图），
+    // 不再走 JitViewer——旧版相对图片路径在 JitViewer 里解析不到。
+    const _qbM = /^作业\/.*_([0-9a-fA-F]{24})\/题目\.(?:md|txt)$/.exec(String(path || ''));
+    if (_qbM) { viewAssignmentQuestion(_qbM[1]); return; }
     if (!isEditableFile(path)) {
       const ext = (path || '').split('.').pop().toLowerCase();
       const fileName = (path || '').split('/').pop();
@@ -6975,6 +6986,153 @@ async function renderFileManager(c) {
   State._fmKeyHandler = onKey;
 }
 
+// ============= 学生 Python 练习题库 =============
+let _pbQuestions = [];
+let _pbCurrent = null;
+
+async function renderPythonBank(c) {
+  const myGen = _stuTabGen;
+  c.innerHTML = `
+    <div style="display:flex;gap:16px;padding:16px;height:100%;box-sizing:border-box;min-height:560px;">
+      <aside style="width:320px;flex:none;display:flex;flex-direction:column;min-height:0;border-right:1px solid #e5e7eb;padding-right:14px;">
+        <h2 style="margin:0 0 4px;">🧪 Python 题库</h2>
+        <div id="pb-meta" style="font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:10px;">加载中…</div>
+        <input id="pb-search" placeholder="🔍 搜索题号 / 文件名 / 知识点" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:8px;" />
+        <div id="pb-list" style="flex:1;min-height:0;overflow:auto;"></div>
+      </aside>
+      <section id="pb-detail" style="flex:1;min-width:0;overflow:auto;">
+        <div style="text-align:center;color:#9ca3af;padding:60px 20px;">← 从左侧选择一道题开始练习</div>
+      </section>
+    </div>`;
+  try {
+    const data = await api('/student/python-bank');
+    if (_stuTabGen !== myGen) return;
+    _pbQuestions = data.items || [];
+    const meta = data.meta || {};
+    $('#pb-meta').innerHTML = `共 <b>${data.count || 0}</b> 题 · 点击题目练习<br>${escapeHtml(meta.source || '')}`;
+    renderPbList();
+    $('#pb-search').oninput = () => { clearTimeout($('#pb-search')._t); $('#pb-search')._t = setTimeout(renderPbList, 150); };
+  } catch (e) {
+    $('#pb-meta').textContent = '题库加载失败：' + (e.message || e);
+  }
+}
+
+function renderPbList() {
+  const root = $('#pb-list');
+  if (!root) return;
+  const q = ($('#pb-search')?.value || '').trim().toLowerCase();
+  const list = _pbQuestions.filter(it => !q
+    || String(it.folder).includes(q)
+    || (it.title || '').toLowerCase().includes(q)
+    || (it.knowledge || '').toLowerCase().includes(q));
+  if (!list.length) {
+    root.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:16px;">没有匹配的题目</div>';
+    return;
+  }
+  root.innerHTML = list.map(it => `
+    <div data-pb-id="${escapeHtml(it.id)}" class="pb-item" style="padding:9px 10px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;cursor:pointer;transition:background .15s;">
+      <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title || it.id)}</div>
+      <div style="font-size:11px;color:#9ca3af;margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;">
+        <span>${it.blank_count || 0} 空</span>
+        ${it.has_images ? '<span>🖼 含图</span>' : ''}
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.knowledge || '')}</span>
+      </div>
+    </div>`).join('');
+  root.querySelectorAll('[data-pb-id]').forEach(el => {
+    el.onmouseenter = () => { if (el.dataset.pbId !== _pbCurrent) el.style.background = '#f9fafb'; };
+    el.onmouseleave = () => { if (el.dataset.pbId !== _pbCurrent) el.style.background = ''; };
+    el.onclick = () => openPythonQuestion(el.dataset.pbId);
+  });
+  // 高亮当前题目
+  if (_pbCurrent) {
+    const cur = root.querySelector(`[data-pb-id="${_pbCurrent}"]`);
+    if (cur) { cur.style.background = '#eff6ff'; cur.style.borderColor = '#93c5fd'; }
+  }
+}
+
+async function openPythonQuestion(qid) {
+  const box = $('#pb-detail');
+  if (!box) return;
+  _pbCurrent = qid;
+  renderPbList();
+  box.innerHTML = '<div style="padding:30px;text-align:center;color:#6b7280;">题目加载中…</div>';
+  try {
+    const d = await api(`/student/python-bank/${encodeURIComponent(qid)}`);
+    if (_pbCurrent !== qid || !$('#pb-detail')) return;
+    const imgs = (d.images || []).map((u, i) =>
+      `<img src="${escapeHtml(u)}" alt="题目插图 ${i + 1}" style="max-width:100%;max-height:260px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;margin:6px 8px 0 0;" />`).join('');
+    box.innerHTML = `
+      <div style="max-width:920px;">
+        <div style="display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+          <h2 style="margin:0;font-size:20px;">${escapeHtml(d.title || d.id)}</h2>
+          <span style="font-size:11px;background:#eef2ff;color:#4338ca;border-radius:999px;padding:2px 9px;align-self:center;">${d.blank_count || 0} 空</span>
+        </div>
+        <div style="font-size:12px;color:#6b7280;margin-top:4px;">知识点：${escapeHtml(d.knowledge || '未标注')}　模板文件：<code>${escapeHtml(d.file_name || '')}</code></div>
+        <div style="margin-top:12px;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;line-height:1.85;font-size:14px;">${renderMarkdown(d.description || '')}</div>
+        ${imgs ? `<div style="margin-top:10px;">${imgs}</div>` : ''}
+        <div style="margin-top:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <b style="font-size:14px;">代码模板（把 ①②③ 替换成正确代码）</b>
+          <span style="flex:1"></span>
+          <button class="btn btn-sm btn-secondary" id="pb-reset">↩ 重置模板</button>
+          <button class="btn btn-sm btn-secondary" id="pb-answer">👀 查看答案</button>
+        </div>
+        <textarea id="pb-code" spellcheck="false" style="width:100%;box-sizing:border-box;height:260px;margin-top:8px;padding:12px;border:1px solid #d1d5db;border-radius:8px;font-family:Consolas,monospace;font-size:13px;line-height:1.6;background:#0d1117;color:#d4d4d4;" >${escapeHtml(d.template || '')}</textarea>
+        <div style="margin-top:10px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;">
+          <div style="flex:1;min-width:220px;">
+            <div style="font-size:12px;color:#6b7280;margin-bottom:4px;">程序输入 stdin（可选，一行一次输入）</div>
+            <textarea id="pb-stdin" rows="3" spellcheck="false" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:8px;font-family:Consolas,monospace;font-size:12px;"></textarea>
+          </div>
+          <button class="btn btn-primary" id="pb-run" style="margin-top:22px;white-space:nowrap;">▶ 运行代码</button>
+        </div>
+        <div style="font-size:12px;color:#6b7280;margin:12px 0 4px;">运行结果</div>
+        <pre id="pb-out" style="min-height:90px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px;font-size:13px;white-space:pre-wrap;">（尚未运行）</pre>
+      </div>`;
+    $('#pb-reset').onclick = () => { const ta = $('#pb-code'); if (ta) ta.value = d.template || ''; };
+    $('#pb-run').onclick = () => runPythonBankCode();
+    $('#pb-answer').onclick = () => showPythonBankAnswer(d.id);
+  } catch (e) {
+    box.innerHTML = `<div style="padding:20px;color:#ef4444;">题目加载失败：${escapeHtml(e.message || String(e))}</div>`;
+  }
+}
+
+async function runPythonBankCode() {
+  const code = ($('#pb-code')?.value || '').trim();
+  const stdin = $('#pb-stdin')?.value || '';
+  const out = $('#pb-out');
+  if (!code) return toast('代码不能为空', 'warn');
+  const btn = $('#pb-run');
+  if (btn) { btn.disabled = true; btn.textContent = '运行中…'; }
+  if (out) out.textContent = '运行中…';
+  try {
+    const r = await api('/student/run-code', { method: 'POST', body: JSON.stringify({ code, stdin }) });
+    if (!out) return;
+    let text = r.stdout || '';
+    if (r.stderr) text += (text ? '\n' : '') + '[stderr]\n' + r.stderr;
+    if (!text) text = '（程序没有输出）';
+    out.textContent = text + (r.returncode ? `\n\n[退出码 ${r.returncode}]` : '');
+  } catch (e) {
+    if (out) out.textContent = '运行失败：' + (e.message || e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '▶ 运行代码'; }
+  }
+}
+
+async function showPythonBankAnswer(qid) {
+  try {
+    const a = await api(`/student/python-bank/${encodeURIComponent(qid)}/answer`);
+    const blanks = (a.blanks || []).map(b =>
+      `<div style="padding:4px 0;border-bottom:1px dashed #e5e7eb;">${escapeHtml(b.label || '')} → <code>${escapeHtml((b.answers || []).map(x => String(x)).join(' / ') || '（未配置）')}</code></div>`).join('');
+    modal(`参考答案 · ${a.title || ''}`, `
+      <div style="font-size:13px;line-height:1.9;max-height:60vh;overflow:auto;">
+        ${blanks}
+        <div style="margin-top:12px;font-size:12px;color:#6b7280;">完整代码</div>
+        <pre style="background:#0d1117;color:#d4d4d4;border-radius:8px;padding:12px;font-size:12px;white-space:pre-wrap;overflow:auto;">${escapeHtml(a.answer_code || '')}</pre>
+      </div>`, () => {}, { okText: '关闭', hideCancel: true });
+  } catch (e) {
+    toast('答案加载失败：' + (e.message || e), 'error');
+  }
+}
+
 // ============= 学生作业 =============
 async function renderStudentAssignments(c) {
   const myStuGen = _stuTabGen;
@@ -7026,6 +7184,7 @@ async function renderStudentAssignments(c) {
           <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
             ${scoreHtml}
             <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" style="background:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;border-radius:8px;font-size:12px;padding:6px 10px;flex-shrink:0;" onclick="event.stopPropagation()" data-view-question="${a.id}">📖 查看题目</button>
               <button class="btn btn-sm" style="background:#eff6ff;border:1px solid #bfdbfe;color:#2563eb;border-radius:8px;font-size:12px;padding:6px 12px;flex-shrink:0;" onclick="event.stopPropagation()" data-goto-folder="${escapeHtml(a.path)}">📁 去完成</button>
               <button class="btn btn-sm" style="${actionBg}border-radius:8px;font-size:12px;padding:6px 14px;flex-shrink:0;" onclick="event.stopPropagation()" data-submit-btn="${a.id}">${actionLabel}</button>
             </div>
@@ -7045,6 +7204,10 @@ async function renderStudentAssignments(c) {
       State._fmCwd = folderPath || '';
       const navItem = document.querySelector('[data-tab="files"]');
       if (navItem) navItem.click();
+    });
+    root.querySelectorAll('[data-view-question]').forEach(b => b.onclick = (e) => {
+      e.stopPropagation();
+      viewAssignmentQuestion(b.dataset.viewQuestion);
     });
     root.querySelectorAll('[data-submit]').forEach(row => {
       row.onclick = () => {
@@ -7141,6 +7304,41 @@ async function viewGradingResult(aid) {
     });
   } catch (e) {
     toast(e.message, 'error');
+  }
+}
+
+async function viewAssignmentQuestion(aid) {
+  try {
+    const q = await api(`/student/assignments/${encodeURIComponent(aid)}/question`);
+    let desc = q.description || '';
+    const imgMap = q.image_urls || {};
+    const refFids = new Set();
+    for (const mm of desc.matchAll(/attachment:(?:\/\/)?([A-Za-z0-9%._~-]+)/g)) {
+      try { refFids.add(decodeURIComponent(mm[1])); } catch { refFids.add(mm[1]); }
+    }
+    if (desc.includes('attachment:')) {
+      desc = desc.replace(/attachment:(?:\/\/)?([A-Za-z0-9%._~-]+)/g,
+        (mm, enc) => { try { return imgMap[decodeURIComponent(enc)] || mm; } catch { return imgMap[enc] || mm; } });
+    }
+    // 描述里已经引用过的图片不再在下方重复展示
+    const imgs = (q.attachments || []).filter(a => a.is_image && !refFids.has(a.id)).map((a, i) =>
+      `<img src="${escapeHtml(a.url)}" alt="${escapeHtml(a.name || ('题图 ' + (i + 1)))}" style="max-width:100%;max-height:320px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;margin:6px 8px 0 0;" />`).join('');
+    const files = (q.attachments || []).filter(a => !a.is_image).map(a =>
+      `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:4px 10px 0 0;font-size:13px;">📎 ${escapeHtml(a.name || '附件')}</a>`).join('');
+    const tpls = (q.template_files || []).map(t =>
+      `<code style="font-size:12px;margin-right:10px;">${escapeHtml(t.name || '')}</code>`).join('');
+    const typeLabel = q.assignment_type === 'fill_blank' ? '填空题（自动批改）' : '主观题';
+    modal(`📖 ${q.title || '作业题目'}`, `
+      <div style="max-height:65vh;overflow:auto;font-size:14px;line-height:1.85;">
+        <div style="font-size:12px;color:#6b7280;margin-bottom:8px;">${typeLabel}${q.due_date ? ' · 截止 ' + escapeHtml(q.due_date) : ''}</div>
+        <div style="padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">${renderMarkdown(desc) || '<span style="color:#9ca3af;">（无题目描述）</span>'}</div>
+        ${imgs ? `<div style="margin-top:10px;">${imgs}</div>` : ''}
+        ${files ? `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #e5e7eb;">${files}</div>` : ''}
+        ${tpls ? `<div style="margin-top:10px;font-size:12px;color:#6b7280;">模板文件：${tpls}</div>` : ''}
+        <div style="margin-top:12px;font-size:12px;color:#9ca3af;">关闭本窗口后，点作业卡片上的「📁 去完成」进入网盘作答，完成后点「提交作业」。</div>
+      </div>`, () => {}, { okText: '关闭', hideCancel: true });
+  } catch (e) {
+    toast('题目加载失败：' + (e.message || e), 'error');
   }
 }
 
@@ -7305,6 +7503,185 @@ async function submitAssignmentModal(aid, folderPath = '') {
 }
 
 // ============= 教师作业管理 =============
+async function assignmentFromBank(classes) {
+  let data;
+  try { data = await api('/admin/python-bank'); }
+  catch (e) { return toast('题库加载失败：' + (e.message || e), 'error'); }
+  const items = data.items || [];
+  const selected = new Set();
+  const scoreOverrides = {};
+  // V6.2.1：默认分值方案（与后端 default_scores 一致）
+  const defaultScores = (n) => {
+    if (n <= 0) return [];
+    if (n === 1) return [10];
+    if (n === 2) return [5, 5];
+    if (n === 3) return [3, 3, 4];
+    if (n === 4) return [2.5, 2.5, 2.5, 2.5];
+    const base = Math.round((10 / n) * 100) / 100;
+    const out = Array(n).fill(base);
+    out[n - 1] = Math.round((10 - base * (n - 1)) * 100) / 100;
+    return out;
+  };
+  const classOpts = (classes || []).filter(c => c.is_active !== false).map(c =>
+    `<label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:3px 6px;cursor:pointer;">
+      <input type="checkbox" class="afb-class-cb" value="${escapeHtml(c.id)}" style="accent-color:#4f46e5;" />
+      ${escapeHtml(c.class_name)}
+    </label>`).join('');
+  const renderRows = (kw = '') => {
+    const q = String(kw || '').trim().toLowerCase();
+    const list = items.filter(it => !q || String(it.folder).includes(q)
+      || (it.title || '').toLowerCase().includes(q) || (it.knowledge || '').toLowerCase().includes(q));
+    return list.map(it => `
+      <label style="display:flex;align-items:flex-start;gap:8px;padding:5px 8px;border-bottom:1px solid #f3f4f6;cursor:pointer;">
+        <input type="checkbox" class="afb-q-cb" value="${escapeHtml(it.folder)}" ${selected.has(it.folder) ? 'checked' : ''} data-kw="${escapeHtml((it.title + ' ' + it.knowledge).toLowerCase())}" style="margin-top:3px;accent-color:#4f46e5;" />
+        <span style="flex:1;min-width:0;">
+          <span style="font-size:13px;font-weight:500;">${escapeHtml(it.title)}</span>
+          <span style="font-size:11px;color:#9ca3af;margin-left:6px;">${it.blank_count} 空${it.has_images ? ' · 🖼' : ''}${it.has_tables ? ' · 表' : ''}</span>
+          <br><span style="font-size:11px;color:#9ca3af;">${escapeHtml(it.knowledge || '')}</span>
+        </span>
+      </label>`).join('') || '<div style="padding:16px;color:#9ca3af;text-align:center;">没有匹配的题目</div>';
+  };
+  modal('📚 从题库布置作业', `
+    <div style="display:flex;gap:16px;min-height:420px;">
+      <div style="width:220px;flex:none;border-right:1px solid #e5e7eb;padding-right:12px;display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:13px;font-weight:600;">接收班级</div>
+        <div style="max-height:160px;overflow:auto;border:1px solid #e5e7eb;border-radius:6px;padding:4px;">${classOpts || '<div style="padding:8px;color:#9ca3af;font-size:12px;">暂无班级</div>'}</div>
+        <label style="font-size:12px;color:#6b7280;">截止日期<input type="date" id="afb-due" style="width:100%;margin-top:3px;padding:5px;border:1px solid #d1d5db;border-radius:5px;" /></label>
+        <label style="font-size:12px;color:#6b7280;">分值方案
+          <select id="afb-mode" style="width:100%;margin-top:3px;padding:5px;border:1px solid #d1d5db;border-radius:5px;font-size:12px;">
+            <option value="auto">自动（2空5/5，3空3/3/4，4空2.5×4，其它均分10）</option>
+            <option value="uniform">统一每空</option>
+          </select>
+        </label>
+        <label id="afb-uniform-wrap" style="font-size:12px;color:#6b7280;display:none;">每空分值<input type="number" id="afb-uniform" value="2" min="0.5" max="50" step="0.5" style="width:100%;margin-top:3px;padding:5px;border:1px solid #d1d5db;border-radius:5px;" /></label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="afb-publish" /> 生成后立即发布</label>
+        <div style="font-size:11px;color:#9ca3af;line-height:1.6;">题目会快照成正式作业；公式图/表格自动带入，不随题库后续修改。</div>
+      </div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+          <input id="afb-search" placeholder="🔍 搜索题号 / 文件名 / 知识点" style="flex:1;padding:6px 9px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;" />
+          <button class="btn btn-sm" id="afb-all" type="button">全选当前</button>
+          <button class="btn btn-sm" id="afb-none" type="button">全不选</button>
+        </div>
+        <div style="font-size:12px;color:#6b7280;margin-bottom:4px;">共 ${items.length} 题，已选 <b id="afb-count">0</b> 题</div>
+        <div id="afb-list" style="flex:1;min-height:0;max-height:38vh;overflow:auto;border:1px solid #e5e7eb;border-radius:6px;">${renderRows()}</div>
+        <div style="margin-top:8px;font-size:12px;color:#6b7280;">已选题分值（可逐空修改）</div>
+        <div id="afb-scores" style="max-height:22vh;overflow:auto;border:1px solid #e5e7eb;border-radius:6px;padding:6px;background:#fafafa;"></div>
+      </div>
+    </div>`, async () => {
+    const folders = [...selected];
+    const cids = [...document.querySelectorAll('.afb-class-cb:checked')].map(cb => cb.value);
+    if (!folders.length) { toast('请至少选择一道题', 'warn'); return false; }
+    if (document.getElementById('afb-publish').checked && !cids.length) {
+      toast('立即发布需要先选择接收班级', 'warn'); return false;
+    }
+    try {
+      const r = await api('/admin/python-bank/create-assignments', {
+        method: 'POST',
+        body: JSON.stringify({
+          folders, class_ids: cids,
+          due_date: document.getElementById('afb-due').value || '',
+          score_mode: document.getElementById('afb-mode').value,
+          uniform_score: parseFloat(document.getElementById('afb-uniform').value) || 2,
+          per_question_scores: Object.fromEntries(folders.map(f => [f, scoreOverrides[f] || []])),
+          publish: document.getElementById('afb-publish').checked,
+        }),
+      });
+      if (r.failures && r.failures.length) {
+        toast(`已生成 ${r.total} 份，${r.failures.length} 份发布失败：${r.failures[0].error}`, 'error');
+        return false;
+      }
+      toast(`已生成 ${r.total} 份作业${r.published ? `，已发布 ${r.published} 份` : '（草稿）'}`);
+      setTimeout(() => loadAdminTab('assignments'), 300);
+      return true;
+    } catch (e) { toast(e.message || '生成失败', 'error'); return false; }
+  }, { okText: '生成作业', width: '860px' });
+  const listEl = document.getElementById('afb-list');
+  const updateCount = () => {
+    const el = document.getElementById('afb-count'); if (el) el.textContent = String(selected.size);
+  };
+  const defaultFor = (n) => (document.getElementById('afb-mode')?.value === 'uniform'
+    ? Array(n).fill(parseFloat(document.getElementById('afb-uniform')?.value) || 2)
+    : defaultScores(n));
+  const scoreFor = (folder) => {
+    const it = items.find(x => String(x.folder) === String(folder));
+    const n = it ? it.blank_count : 0;
+    const cur = scoreOverrides[folder];
+    if (!Array.isArray(cur) || cur.length !== n) scoreOverrides[folder] = defaultFor(n);
+    return scoreOverrides[folder];
+  };
+  const renderScores = () => {
+    const el = document.getElementById('afb-scores');
+    if (!el) return;
+    const list = [...selected].map(f => items.find(x => String(x.folder) === String(f))).filter(Boolean);
+    if (!list.length) {
+      el.innerHTML = '<div style="color:#9ca3af;font-size:12px;padding:4px;">尚未选择题目</div>';
+      return;
+    }
+    el.innerHTML = list.map(it => {
+      const sc = scoreFor(it.folder);
+      const total = sc.reduce((a, b) => a + (Number(b) || 0), 0);
+      const inputs = sc.map((v, i) =>
+        `<input type="number" min="0.5" max="50" step="0.5" data-sf="${escapeHtml(it.folder)}" data-si="${i}" value="${v}" title="第 ${i + 1} 空分值" style="width:62px;padding:3px 4px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;text-align:center;" />`).join('');
+      return `<div data-srow="${escapeHtml(it.folder)}" style="padding:5px 2px;border-bottom:1px dashed #e5e7eb;">
+        <div style="font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <b style="font-weight:600;">${escapeHtml(it.title)}</b>
+          <span style="color:#9ca3af;">${it.blank_count} 空</span>
+          <span data-stotal style="color:#2563eb;">总分 ${total.toFixed(2)}</span>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${inputs}</div>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('[data-sf]').forEach(inp => inp.oninput = () => {
+      const f = inp.dataset.sf, i = +inp.dataset.si;
+      const arr = scoreOverrides[f] || [];
+      arr[i] = parseFloat(inp.value) || 0;
+      scoreOverrides[f] = arr;
+      const row = inp.closest('[data-srow]');
+      const totalEl = row && row.querySelector('[data-stotal]');
+      if (totalEl) totalEl.textContent = `总分 ${arr.reduce((a, b) => a + (Number(b) || 0), 0).toFixed(2)}`;
+    });
+  };
+  const bind = () => {
+    document.querySelectorAll('.afb-q-cb').forEach(cb => cb.onchange = () => {
+      if (cb.checked) { selected.add(cb.value); scoreFor(cb.value); }
+      else { selected.delete(cb.value); delete scoreOverrides[cb.value]; }
+      updateCount(); renderScores();
+    });
+    updateCount(); renderScores();
+  };
+  bind();
+  const searchEl = document.getElementById('afb-search');
+  if (searchEl) searchEl.oninput = () => {
+    clearTimeout(searchEl._t);
+    searchEl._t = setTimeout(() => { listEl.innerHTML = renderRows(searchEl.value); bind(); }, 120);
+  };
+  document.getElementById('afb-all').onclick = () => {
+    document.querySelectorAll('.afb-q-cb').forEach(cb => {
+      cb.checked = true; selected.add(cb.value); scoreFor(cb.value);
+    });
+    updateCount(); renderScores();
+  };
+  document.getElementById('afb-none').onclick = () => {
+    selected.clear(); Object.keys(scoreOverrides).forEach(k => delete scoreOverrides[k]);
+    document.querySelectorAll('.afb-q-cb').forEach(cb => { cb.checked = false; });
+    updateCount(); renderScores();
+  };
+  const modeEl = document.getElementById('afb-mode');
+  const uniformWrap = document.getElementById('afb-uniform-wrap');
+  const applyMode = () => {
+    if (uniformWrap) uniformWrap.style.display = modeEl.value === 'uniform' ? '' : 'none';
+    for (const f of selected) {
+      const it = items.find(x => String(x.folder) === String(f));
+      if (it) scoreOverrides[f] = defaultFor(it.blank_count);
+    }
+    renderScores();
+  };
+  if (modeEl) modeEl.onchange = applyMode;
+  const uniformEl = document.getElementById('afb-uniform');
+  if (uniformEl) uniformEl.onchange = () => { if (modeEl && modeEl.value === 'uniform') applyMode(); };
+}
+
 async function tabAssignments(c) {
   const myGen = _adminTabGen;
   const classes = await api('/admin/classes');
@@ -7321,6 +7698,7 @@ async function tabAssignments(c) {
       <input type="file" id="import-assign-file" accept=".zip" style="display:none;" />
       <button class="btn btn-primary" id="batch-pub-assign" style="display:none;">📢 批量发布</button>
       <button class="btn btn-danger" id="batch-del-assign" style="display:none;">🗑️ 批量删除</button>
+      <button class="btn" id="assign-from-bank" title="从学生端 Python 题库挑选题目生成作业（自动带公式图/表格）">📚 从题库布置作业</button>
       <button class="btn btn-primary" id="new-assign">+ 创建作业</button>
     </div>
     <div style="padding:0 0 10px;font-size:12px;color:#6b7280;">
@@ -7666,6 +8044,7 @@ async function tabAssignments(c) {
   };
 
   $('#new-assign').onclick = () => assignmentForm({}, classes);
+  $('#assign-from-bank').onclick = () => assignmentFromBank(classes);
 }
 
 function assignmentForm(m, classes) {
@@ -7685,7 +8064,14 @@ function assignmentForm(m, classes) {
     {key: 'blank_3', answer: '', score: 4, alt_answers: []},
   ];
   const classOpts = (classes||[]).map(c => `<label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;padding:8px 12px;border-radius:6px;transition:background 0.15s;" onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='transparent'"><input type="checkbox" class="a-class-cb" value="${c.id}" style="width:16px;height:16px;accent-color:#4f46e5;cursor:pointer;" ${(m.target_class_ids||[]).includes(c.id)?'checked':''} /> ${escapeHtml(c.class_name)}</label>`).join('');
-  const attList = (m.attachments||[]).map(a => `<div style="font-size:12px;margin:2px 0;">📎 ${escapeHtml(a.name)} <span style="color:#ef4444;cursor:pointer;" data-rm-att="${a.id}">✕</span></div>`).join('');
+  const attList = (m.attachments||[]).map(a => {
+    const _isImg = /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(a.name || '');
+    return `<div style="font-size:12px;margin:3px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <span>📎 ${escapeHtml(a.name)}</span>
+      ${_isImg ? `<button class="btn btn-sm" type="button" data-ins-img="${escapeHtml(a.id)}" data-ins-name="${escapeHtml(a.name)}" style="font-size:10px;padding:1px 6px;background:#eff6ff;border:1px solid #bfdbfe;color:#2563eb;">插入题目</button>` : ''}
+      <span style="color:#ef4444;cursor:pointer;" data-rm-att="${a.id}">✕</span>
+    </div>`;
+  }).join('');
   
   const fillBlankHtml = assignmentType === 'fill_blank' ? `
     <div class="form-group" id="fill-blank-section">
@@ -7727,7 +8113,7 @@ function assignmentForm(m, classes) {
     <div style="display:flex;gap:20px;">
       <div style="flex:1;min-width:0;">
         <div class="form-group"><label>标题</label><input id="a-title" value="${escapeHtml(m.title||'')}" /></div>
-        <div class="form-group"><label>描述</label><textarea id="a-desc" rows="4">${escapeHtml(m.description||'')}</textarea></div>
+        <div class="form-group"><label>描述（支持 Markdown；题图请上传附件后点「插入题目」）</label><textarea id="a-desc" rows="6">${escapeHtml(m.description||'')}</textarea><div style="font-size:11px;color:#6b7280;margin-top:3px;">学生端「查看题目」会按 Markdown 渲染并显示图片；程序题、填空题都适用。</div></div>
         <div class="form-group">
           <label>作业类型</label>
           <select id="a-type" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;font-size:14px;">
@@ -7908,6 +8294,18 @@ function assignmentForm(m, classes) {
       api('/admin/assignments/attachment/'+encodeURIComponent(fid), {method:'DELETE'}).catch(()=>{});
       _saveFormToM();
       assignmentForm(m, classes);
+    });
+    // V6.1：把图片附件以 Markdown 形式插入题目描述（主观题/填空题通用）
+    document.querySelectorAll('[data-ins-img]').forEach(el => el.onclick = () => {
+      const ta = $('#a-desc');
+      if (!ta) return;
+      const snippet = `\n![${el.dataset.insName || '题图'}](attachment:${encodeURIComponent(el.dataset.insImg)})\n`;
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? start;
+      ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + snippet.length;
+      toast('已插入题图，可继续编辑描述');
     });
   }, 100);
 }
@@ -8337,7 +8735,7 @@ async function assignmentDetail(a, classes) {
       ${a.status === 'draft' ? '<button class="btn btn-primary" id="pub-assign" style="font-size:14px;padding:6px 16px;">📢 发布作业</button>' : ''}
       <button class="btn btn-secondary" id="edit-assign">✏️ 编辑</button>
     </div>
-    <p style="white-space:pre-wrap;">${escapeHtml(a.description||'')}</p>
+    <p id="assign-desc" style="white-space:pre-wrap;">${escapeHtml(a.description||'')}</p>
     <p style="color:#6b7280;font-size:12px;">满分：${a.max_score ?? 100} 分 | 截止：${escapeHtml(a.due_date||'-')} | 优秀标准：${a.excellent_threshold_mode === 'score' ? '≥ ' + (a.excellent_threshold ?? 0) + ' 分' : '≥ ' + (a.excellent_threshold ?? 80) + '%'} | 状态：${a.status} ${attHtml ? '| 附件：'+attHtml : ''}</p>
   </div>
   <div class="card" style="margin-top:12px;">
@@ -8347,6 +8745,26 @@ async function assignmentDetail(a, classes) {
     </div>
     <div id="sub-list">加载中…</div>
   </div>`;
+
+  // V6.1：题目描述按 Markdown 渲染，并把 attachment:<fid> 替换为短效图片 URL
+  (async () => {
+    const el = $('#assign-desc');
+    if (!el) return;
+    let desc = a.description || '';
+    const imgAtts = (a.attachments || []).filter(att => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(att.name || ''));
+    if (imgAtts.length && desc.includes('attachment:')) {
+      const map = {};
+      for (const att of imgAtts) {
+        try {
+          const r = await api(`/admin/assignments/attachment/${encodeURIComponent(att.id)}/public-url`);
+          if (r && r.url) map[att.id] = r.url;
+        } catch (e) { /* 单个图片签名失败不影响其余内容 */ }
+      }
+      desc = desc.replace(/attachment:(?:\/\/)?([A-Za-z0-9%._~-]+)/g,
+        (mm, enc) => { try { return map[decodeURIComponent(enc)] || mm; } catch { return map[enc] || mm; } });
+    }
+    if ($('#assign-desc')) $('#assign-desc').innerHTML = renderMarkdown(desc) || '<span style="color:#9ca3af;">（无描述）</span>';
+  })();
 
   $('#back-assign').onclick = () => loadAdminTab('assignments');
   $('#edit-assign').onclick = () => assignmentForm(a, classes);

@@ -26,12 +26,13 @@ target_class_ids/target_student_ids（班级/学生引用由教师导入后手�
 """
 import json
 import os
+import re
 import secrets
 import tempfile
 import zipfile
 from datetime import datetime
 from pathlib import PurePosixPath
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -108,6 +109,9 @@ def build_export_zip(database) -> tuple[str, str]:
                         "size": att.get("size", 0),
                         "mime": att.get("mime", ""),
                         "file": f"attachments/{fid}",
+                        # V6.1：保留原 fid，导入时重写题目描述中的
+                        # attachment:<fid> 图片引用（导入会生成新 aid）
+                        "old_id": fid,
                     }
                     fpath = _safe_attachment_path(fid)
                     if fpath.exists():
@@ -324,6 +328,7 @@ def _import_zip_file(zip_path: str, database) -> dict:
             new_attachments = []
             skipped_att = []
             written_files = []  # 本作业已写盘的附件（失败回滚用）
+            old_to_new: dict[str, str] = {}
             try:
                 for att in payload.get("attachments", []) or []:
                     name = str(att.get("name", "attachment"))
@@ -349,7 +354,18 @@ def _import_zip_file(zip_path: str, database) -> dict:
                         "mime": str(att.get("mime", "")) or mime_type(name),
                         "url": f"/admin/assignments/attachment/{quote(new_aid, safe='')}",
                     })
+                    _old_id = str(att.get("old_id") or "")
+                    if _old_id:
+                        old_to_new[_old_id] = new_aid
                 payload["attachments"] = new_attachments
+                # V6.1：题目描述里的 attachment:<旧fid> 改写为新 fid，图片不丢
+                if old_to_new and payload.get("description"):
+                    payload["description"] = re.sub(
+                        r"attachment:(?://)?([A-Za-z0-9%._~-]+)",
+                        lambda mm: (f"attachment:{old_to_new[unquote(mm.group(1))]}"
+                                    if unquote(mm.group(1)) in old_to_new else mm.group(0)),
+                        str(payload["description"]),
+                    )
             except Exception as e:
                 logger.exception("作业导入：附件重建失败 title=%s", payload["title"])
                 for fp in written_files:

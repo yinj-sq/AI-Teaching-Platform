@@ -1,5 +1,5 @@
 ﻿; ============================================================
-; AI Teaching Platform V6.0.0 Setup Script (NSIS)
+; AI Teaching Platform V6.2.1 Setup Script (NSIS)
 ; Copyright (c) 2026 YINJUN
 ; ============================================================
 
@@ -13,7 +13,7 @@ Var NEWENV   ; 1 = deploy\.env 由本次安装新建（否则保留已有配置�
 
 ; ==================== Product Information ====================
 !define PRODUCT_NAME "AI Teaching Platform"
-!define PRODUCT_VERSION "6.0.0"
+!define PRODUCT_VERSION "6.2.1"
 !define PRODUCT_PUBLISHER "YINJUN"
 !define PRODUCT_WEB_SITE ""   ; 无公开官网，留空（卸载/属性页网址空白）
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
@@ -21,7 +21,7 @@ Var NEWENV   ; 1 = deploy\.env 由本次安装新建（否则保留已有配置�
 
 ; ==================== Setup Information ====================
 Name "${PRODUCT_NAME} V${PRODUCT_VERSION}"
-OutFile "AI-Teaching-Platform-V6.0.0-Setup.exe"
+OutFile "AI-Teaching-Platform-V6.2.1-Setup.exe"
 InstallDir "C:\AITP"
 InstallDirRegKey HKLM "Software\${PRODUCT_NAME}" "Install_Dir"
 RequestExecutionLevel admin
@@ -39,7 +39,7 @@ VIAddVersionKey "FileVersion" "${PRODUCT_VERSION}.0"
 VIAddVersionKey "CompanyName" "${PRODUCT_PUBLISHER}"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 ${PRODUCT_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Setup Program"
-VIAddVersionKey "OriginalFilename" "AI-Teaching-Platform-V6.0.0-Setup.exe"
+VIAddVersionKey "OriginalFilename" "AI-Teaching-Platform-V6.2.1-Setup.exe"
 
 ; ==================== Icon Settings ====================
 Icon "icon.ico"
@@ -97,7 +97,9 @@ Section "!Main Program" SecMain
   ; V6.0：排除旧版完整屏蔽词字典（docs\屏蔽词字典.txt）——安装包默认无屏蔽词，
   ; 只保留「屏蔽词字典(无过滤规则).txt」与两份可下载模板；旧字典仍留在源码仓
   ; 供测试作夹具，但不随安装包分发，避免误以为默认启用过滤。
-  File /r /x venv /x deploy /x pack /x __pycache__ /x .git /x .claude /x .agents /x .gitignore /x node_modules /x "*.log" /x "*.pyc" /x "data" /x logs /x "docker-compose.yml" /x "docker-compose.https.yml" /x "Dockerfile" /x "Dockerfile.sandbox" /x "requirements-sandbox.txt" /x "setup.sh" /x ".dockerignore" /x ".pytest_cache" /x "nginx.conf" /x "nginx.https.conf" /x ".env" /x "tests" /x "requirements-linux.txt" /x ".gitattributes" /x "_ui_fixture.json" /x "_ui_result.json" /x "_ui_shots" /x "settings.json" /x "err.txt" /x "out.txt" /x "_check.js" /x "*.gz" /x "node_modules" /x "app.js.broken" /x "o.txt" /x "_chunk*.js" /x "_test.js" /x "test*.js" /x "屏蔽词字典.txt" "..\*.*"
+  ; V6.1：排除根目录 1\（学校原始题库素材：doc 试卷 + 程序模板）——
+  ; 运行时只需要 backend\assets\python_bank 的派生题库，原始素材不入安装包。
+  File /r /x venv /x deploy /x pack /x __pycache__ /x .git /x .claude /x .agents /x .gitignore /x node_modules /x "*.log" /x "*.pyc" /x "data" /x logs /x "docker-compose.yml" /x "docker-compose.https.yml" /x "Dockerfile" /x "Dockerfile.sandbox" /x "requirements-sandbox.txt" /x "setup.sh" /x ".dockerignore" /x ".pytest_cache" /x "nginx.conf" /x "nginx.https.conf" /x ".env" /x "tests" /x "requirements-linux.txt" /x ".gitattributes" /x "_ui_fixture.json" /x "_ui_result.json" /x "_ui_shots" /x "settings.json" /x "err.txt" /x "out.txt" /x "_check.js" /x "*.gz" /x "node_modules" /x "app.js.broken" /x "o.txt" /x "_chunk*.js" /x "_test.js" /x "test*.js" /x "屏蔽词字典.txt" /x "1" /x "_isolated_review_run.log" "..\*.*"
   
   File "LICENSE"
   File "nssm.exe"

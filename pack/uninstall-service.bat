@@ -14,7 +14,7 @@ if not "%errorlevel%"=="0" (
 )
 
 echo ============================================================
-echo   AI Teaching Platform V6.0.0 - 服务卸载脚本
+echo   AI Teaching Platform V6.2.1 - 服务卸载脚本
 echo   Copyright (c) 2026 YINJUN
 echo ============================================================
 echo.

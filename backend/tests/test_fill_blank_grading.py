@@ -106,6 +106,31 @@ def test_extract_returns_none_when_block_keeps_marker():
     assert fbg._extract_answer_from_line(student, template, 1) is None
 
 
+def test_scan_markers_supports_multiple_blanks_on_one_line():
+    """V6.1：同一行多个空（print(②, ③)）此前只认第一个，第二个空永远判未作答。"""
+    lines = ['print("大数是",②,"小数是",③)']
+    assert fbg._scan_markers(lines) == {2: 0, 3: 0}
+    template = lines[0]
+    student = 'print("大数是",b,"小数是",a)'
+    assert fbg._extract_answer_from_line(student, template, 2) == "b"
+    assert fbg._extract_answer_from_line(student, template, 3) == "a"
+
+
+def test_extract_keeps_closing_paren_after_marker():
+    """V6.1：标记后紧跟的 ) 不应被 difflib 吃掉（f(a,b) 曾被截成 f(a,b）。"""
+    template = "print(③)"
+    student = "print(f(a,b))"
+    assert fbg._extract_answer_from_line(student, template, 3) == "f(a,b)"
+
+
+def test_extract_allows_marker_in_trailing_comment():
+    """V6.1：行尾注释里重复出现的 ② 不应影响代码区空位的提取。"""
+    template = "for i  ①  range( ② ):    # ②处只需填一个数"
+    student = "for i  in  range( 5 ):    # ②处只需填一个数"
+    assert fbg._extract_answer_from_line(student, template, 1) == "in"
+    assert fbg._extract_answer_from_line(student, template, 2) == "5"
+
+
 # ── 顶层评分入口 ─────────────────────────────────────────────────────────
 
 def _mk_assignment(fb_items, template_content="x = ①\ny = ②\nz = ③\n", template_name="answer.py"):

@@ -1,10 +1,13 @@
 """作业管理 - 基础 CRUD / 附件 / 发布 / 删除 / 统计 / 数据导出（原 admin_assignments.py 拆分）。"""
 import asyncio
+import base64
 import io
+import re
 import secrets
 import time
 from datetime import datetime
-from urllib.parse import quote
+from pathlib import Path
+from urllib.parse import quote, unquote
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -1087,7 +1090,48 @@ def _publish_assignment_core(m: dict, aid_oid: ObjectId, database) -> dict:
         dest = BASE / stu["_id"] / dest_dir_name
         dest.mkdir(parents=True, exist_ok=True)
         skipped = False
-        md = f"# {m['title']}\n\n{m.get('description','')}\n\n截止日期：{m.get('due_date','')}"
+        # V6.1：题目描述中的图片附件复制到 作业/.../images/，并把
+        # Markdown 的 attachment:<fid> 改写为相对路径，学生打开 题目.md
+        # 即可直接看到题图（主观题/填空题通用）。
+        _img_exts = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
+        _img_map: dict[str, str] = {}
+        _img_names: set[str] = set()
+        _img_dir = dest / "images"
+        for att in m.get("attachments", []):
+            _name = _coerce_safe_filename(att.get("name", "attachment"), "attachment")
+            if Path(_name).suffix.lower() not in _img_exts:
+                continue
+            _src = _safe_attachment_path(att["id"])
+            if not _src.exists():
+                continue
+            _local = _name
+            _i = 1
+            while _local.lower() in _img_names:
+                _stem = Path(_name).stem
+                _suffix = Path(_name).suffix
+                _local = f"{_stem}_{_i}{_suffix}"
+                _i += 1
+            _img_names.add(_local.lower())
+            _img_dir.mkdir(parents=True, exist_ok=True)
+            _img_bytes = _src.read_bytes()
+            if not _write_unless_modified(_img_dir / _local, _img_bytes):
+                skipped = True
+            # JitViewer 预览 题目.md 时相对路径无法解析（raw URL 带查询串），
+            # 小图直接内联 data URI，保证工作区里也能看到题图；大图保留相对路径。
+            if len(_img_bytes) <= 2 * 1024 * 1024:
+                _img_map[str(att["id"])] = (
+                    f"data:{_mime_type(_name)};base64,"
+                    + base64.b64encode(_img_bytes).decode("ascii"))
+            else:
+                _img_map[str(att["id"])] = f"images/{_local}"
+        _desc = str(m.get("description", ""))
+        if _img_map:
+            _desc = re.sub(
+                r"attachment:(?://)?([A-Za-z0-9%._~-]+)",
+                lambda mm: _img_map.get(unquote(mm.group(1)), mm.group(0)),
+                _desc,
+            )
+        md = f"# {m['title']}\n\n{_desc}\n\n截止日期：{m.get('due_date','')}"
         if not _write_unless_modified(dest / "题目.md", md):
             skipped = True
         for tf in m.get("template_files", []):

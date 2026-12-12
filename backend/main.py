@@ -19,8 +19,9 @@ from metrics import inc as _metrics_inc
 from routers import (
     admin_auth, admin_classes, admin_students, admin_models, admin_usage,
     admin_assignments, admin_workspace, admin_collab, admin_attendance,
+    admin_python_bank,
     student_auth, student_keys, student_workspace, student_assignments, student_notebook,
-    student_collab,
+    student_collab, student_python_bank,
     proxy,
 )
 
@@ -183,7 +184,7 @@ async def lifespan(app: FastAPI):
 # 影响（测试依赖该方法而非 URL）。
 _is_production = settings.ENV == "production"
 app = FastAPI(
-    title="多模型 AI 聚合教学平台", version="6.0.0", lifespan=lifespan,
+    title="多模型 AI 聚合教学平台", version="6.2.1", lifespan=lifespan,
     docs_url=None if _is_production else "/docs",
     redoc_url=None if _is_production else "/redoc",
     openapi_url=None if _is_production else "/openapi.json",
@@ -405,6 +406,7 @@ app.include_router(admin_students.router)
 app.include_router(admin_models.router)
 app.include_router(admin_usage.router)
 app.include_router(admin_assignments.router)
+app.include_router(admin_python_bank.router)
 app.include_router(admin_workspace.router)
 app.include_router(admin_collab.router)
 app.include_router(admin_attendance.router)
@@ -414,6 +416,7 @@ app.include_router(student_workspace.router)
 app.include_router(student_assignments.router)
 app.include_router(student_notebook.router)
 app.include_router(student_collab.router)
+app.include_router(student_python_bank.router)
 app.include_router(proxy.router)
 
 

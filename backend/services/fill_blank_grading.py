@@ -108,29 +108,52 @@ def _answers_match(student_ans: str, accepted: list[str], accepted_norm: list[st
 
 # ── 模板标记扫描（设计 §4.1）────────────────────────────────────────────
 
-def _line_blank_marker(line: str) -> int | None:
-    """返回行中命中的空序号（1 基）；未命中返回 None。Unicode 标记优先，其次 ASCII。"""
-    for i, m in enumerate(MARKERS, 1):
-        if m in line:
-            return i
-    am = _ASCII_MARKER_PATTERN.search(line)
-    if am:
+def _line_blank_markers(line: str) -> list[int]:
+    """返回行中出现的空序号（1 基，按首次出现顺序去重）。"""
+    out: list[int] = []
+    for i, ch in enumerate(line):
+        if ch in _MARKER_SET:
+            n = MARKERS.index(ch) + 1
+            if n not in out:
+                out.append(n)
+    for am in _ASCII_MARKER_PATTERN.finditer(line):
         try:
             n = int(am.group(1))
-            if 1 <= n <= 10:
-                return n
         except (TypeError, ValueError):
-            pass
-    return None
+            continue
+        if 1 <= n <= 10 and n not in out:
+            out.append(n)
+    return out
+
+
+def _marker_occurrences(line: str) -> list[tuple[int, int, int]]:
+    """返回行内所有填空标记 (start, end, 空序号)，按位置排序。"""
+    occ: list[tuple[int, int, int]] = []
+    for i, ch in enumerate(line):
+        if ch in _MARKER_SET:
+            occ.append((i, i + 1, MARKERS.index(ch) + 1))
+    for am in _ASCII_MARKER_PATTERN.finditer(line):
+        try:
+            n = int(am.group(1))
+        except (TypeError, ValueError):
+            continue
+        if 1 <= n <= 10:
+            occ.append((am.start(), am.end(), n))
+    occ.sort()
+    return occ
 
 
 def _scan_markers(template_lines: list[str]) -> dict[int, int]:
-    """扫描模板各行中的填空标记 → {空序号(1基): 行号(0基)}；每空首次出现位置生效。"""
+    """扫描模板各行中的填空标记 → {空序号(1基): 行号(0基)}；每空首次出现位置生效。
+
+    V6.1：一行允许多个空（如 print(②, ③)），原实现只认每行第一个标记，
+    导致同一行第二个空永远定位不到、被判“未作答”。
+    """
     marker_to_line: dict[int, int] = {}
     for lineno, line in enumerate(template_lines):
-        n = _line_blank_marker(line)
-        if n is not None and n not in marker_to_line:
-            marker_to_line[n] = lineno
+        for n in _line_blank_markers(line):
+            if n not in marker_to_line:
+                marker_to_line[n] = lineno
     return marker_to_line
 
 
@@ -174,6 +197,38 @@ def _extract_answer_from_line(student_line: str, template_line: str, blank_no: i
     _MAX_COMPARE_LINE = 64 * 1024
     if len(template_line) > _MAX_COMPARE_LINE or len(student_line) > _MAX_COMPARE_LINE:
         return None
+
+    # V6.1：按模板字面量构造正则，支持一行多个空（print(②, ③)）。
+    # 只捕获每个空第一次出现的位置；行尾注释里重复出现的标记按通配处理，
+    # 学生是否顺带改注释都不影响结果。
+    occ = _marker_occurrences(template_line)
+    if occ:
+        parts: list[str] = []
+        seen: set[int] = set()
+        pos = 0
+        for start, end, no in occ:
+            parts.append(re.escape(template_line[pos:start]))
+            if no not in seen:
+                parts.append(f"(?P<b{no}>.*?)")
+                seen.add(no)
+            else:
+                parts.append(r"(?:.*?)")
+            pos = end
+        parts.append(re.escape(template_line[pos:]))
+        try:
+            m = re.fullmatch("".join(parts), student_line)
+        except re.error:
+            m = None
+        if m is not None and blank_no in seen:
+            val = m.group(f"b{blank_no}")
+            if val is None:
+                return None
+            val = val.strip()
+            if not val or _has_marker(val):
+                return None
+            return val
+        if m is not None:
+            return None
 
     sm = difflib.SequenceMatcher(None, template_line, student_line)
     ops = [op for op in sm.get_opcodes() if op[0] != "equal"]
