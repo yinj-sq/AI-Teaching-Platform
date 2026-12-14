@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 REM ============================================================
-REM AI Teaching Platform V6.2.1 - Service Registration (auto mode)
+REM AI Teaching Platform V6.2.2 - Service Registration (auto mode)
 REM Usage:
 REM   Right-click -> Run as administrator (normal user path)
 REM   install-service.bat /skipcheck   (automation/forensics, skips admin check)
@@ -41,7 +41,7 @@ if not exist "venv\Scripts\python.exe" (
 )
 
 echo ============================================================
-echo   AI Teaching Platform V6.2.1 - Service Registration
+echo   AI Teaching Platform V6.2.2 - Service Registration
 echo ============================================================
 echo.
 REM ---- IMPORTANT: run as LocalSystem (NSSM default) ----
@@ -125,7 +125,7 @@ if errorlevel 1 (
 
 "%NSSM%" set AI-Teaching-Backend AppDirectory "%CD%\backend"
 "%NSSM%" set AI-Teaching-Backend DisplayName "AI Teaching Platform Backend"
-"%NSSM%" set AI-Teaching-Backend Description "AI Teaching Platform V6.2.1 - Multi-model AI Teaching Platform. Copyright (c) 2026 YINJUN"
+"%NSSM%" set AI-Teaching-Backend Description "AI Teaching Platform V6.2.2 - Multi-model AI Teaching Platform. Copyright (c) 2026 YINJUN"
 "%NSSM%" set AI-Teaching-Backend Start SERVICE_AUTO_START
 "%NSSM%" set AI-Teaching-Backend AppStdout "%CD%\logs\stdout.log"
 "%NSSM%" set AI-Teaching-Backend AppStderr "%CD%\logs\stderr.log"

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>多模型 AI 聚合教学平台</title>
   <link rel="icon" href="/static/favicon.ico" />
-  <link rel="stylesheet" href="/static/style.css?v=20261212c" />
+  <link rel="stylesheet" href="/static/style.css?v=20261214a" />
   <!-- JitViewer 文档预览 SDK（CSS：加载失败时预览功能降级但仍可用） -->
-  <link rel="stylesheet" href="/static/lib/jit-viewer.min.css?v=20261212c"
+  <link rel="stylesheet" href="/static/lib/jit-viewer.min.css?v=20261214a"
         onerror="this.remove();console.warn('[JitViewer] CSS 加载失败，文档预览样式将降级');" />
   <!-- 预解析/预连接：仅 app.js 真正用到的外部域名（如有）。CodeMirror 走本地，无需 CDN 预连接。 -->
 </head>
@@ -17,9 +17,9 @@
   <div id="modal-root"></div>
 
   <!-- 多源降级加载器 -->
-  <script src="/static/lib/loader.js?v=20261212c"></script>
+  <script src="/static/lib/loader.js?v=20261214a"></script>
   <!-- DOMPurify（本地，用于 Markdown 渲染输出的最终净化，防御 marked.js 自身漏洞） -->
-  <script src="/static/lib/purify.min.js?v=20261212c"
+  <script src="/static/lib/purify.min.js?v=20261214a"
           onerror="console.warn('[DOMPurify] 加载失败，Markdown 渲染将依赖 renderer 层转义');"></script>
   <!-- JitViewer 文档预览 SDK（约 10MB，改为按需加载：仅在预览文档时由
        app.js loadJitViewer() 动态注入，不再阻塞首屏；加载失败时预览降级为下载）。 -->
@@ -30,38 +30,38 @@
   <script type="importmap">
   {
     "imports": {
-      "style-mod":    "/static/lib/cm/style-mod.js?v=20261212c",
-      "w3c-keyname":  "/static/lib/cm/w3c-keyname.js?v=20261212c",
-      "@codemirror/state":           "/static/lib/cm/state.js?v=20261212c",
-      "@codemirror/view":            "/static/lib/cm/view.js?v=20261212c",
-      "@codemirror/commands":        "/static/lib/cm/commands.js?v=20261212c",
-      "@lezer/common":               "/static/lib/cm/lezer-common.js?v=20261212c",
-      "@lezer/lr":                 "/static/lib/cm/lezer-lr.js?v=20261212c",
-      "@lezer/highlight":            "/static/lib/cm/lezer-highlight.js?v=20261212c",
-      "@lezer/python":               "/static/lib/cm/lezer-python.js?v=20261212c",
-      "@lezer/javascript":           "/static/lib/cm/lezer-javascript.js?v=20261212c",
-      "@lezer/json":                 "/static/lib/cm/lezer-json.js?v=20261212c",
-      "@lezer/html":                 "/static/lib/cm/lezer-html.js?v=20261212c",
-      "@lezer/css":                  "/static/lib/cm/lezer-css.js?v=20261212c",
-      "@lezer/markdown":             "/static/lib/cm/lezer-markdown.js?v=20261212c",
-      "@lezer/xml":                  "/static/lib/cm/lezer-xml.js?v=20261212c",
-      "@lezer/cpp":                  "/static/lib/cm/lezer-cpp.js?v=20261212c",
-      "@lezer/java":                 "/static/lib/cm/lezer-java.js?v=20261212c",
-      "@lezer/rust":                 "/static/lib/cm/lezer-rust.js?v=20261212c",
-      "@codemirror/autocomplete":     "/static/lib/cm/autocomplete.js?v=20261212c",
-      "@codemirror/language":        "/static/lib/cm/language.js?v=20261212c",
-      "@codemirror/lang-python":     "/static/lib/cm/lang-python.js?v=20261212c",
-      "@codemirror/lang-javascript": "/static/lib/cm/lang-javascript.js?v=20261212c",
-      "@codemirror/lang-json":       "/static/lib/cm/lang-json.js?v=20261212c",
-      "@codemirror/lang-html":       "/static/lib/cm/lang-html.js?v=20261212c",
-      "@codemirror/lang-css":        "/static/lib/cm/lang-css.js?v=20261212c",
-      "@codemirror/lang-markdown":   "/static/lib/cm/lang-markdown.js?v=20261212c",
-      "@codemirror/lang-xml":        "/static/lib/cm/lang-xml.js?v=20261212c",
-      "@codemirror/lang-cpp":        "/static/lib/cm/lang-cpp.js?v=20261212c",
-      "@codemirror/lang-java":       "/static/lib/cm/lang-java.js?v=20261212c",
-      "@codemirror/lang-rust":       "/static/lib/cm/lang-rust.js?v=20261212c",
-      "@codemirror/lang-sql":        "/static/lib/cm/lang-sql.js?v=20261212c",
-      "@codemirror/theme-one-dark":  "/static/lib/cm/theme-one-dark.js?v=20261212c"
+      "style-mod":    "/static/lib/cm/style-mod.js?v=20261214a",
+      "w3c-keyname":  "/static/lib/cm/w3c-keyname.js?v=20261214a",
+      "@codemirror/state":           "/static/lib/cm/state.js?v=20261214a",
+      "@codemirror/view":            "/static/lib/cm/view.js?v=20261214a",
+      "@codemirror/commands":        "/static/lib/cm/commands.js?v=20261214a",
+      "@lezer/common":               "/static/lib/cm/lezer-common.js?v=20261214a",
+      "@lezer/lr":                 "/static/lib/cm/lezer-lr.js?v=20261214a",
+      "@lezer/highlight":            "/static/lib/cm/lezer-highlight.js?v=20261214a",
+      "@lezer/python":               "/static/lib/cm/lezer-python.js?v=20261214a",
+      "@lezer/javascript":           "/static/lib/cm/lezer-javascript.js?v=20261214a",
+      "@lezer/json":                 "/static/lib/cm/lezer-json.js?v=20261214a",
+      "@lezer/html":                 "/static/lib/cm/lezer-html.js?v=20261214a",
+      "@lezer/css":                  "/static/lib/cm/lezer-css.js?v=20261214a",
+      "@lezer/markdown":             "/static/lib/cm/lezer-markdown.js?v=20261214a",
+      "@lezer/xml":                  "/static/lib/cm/lezer-xml.js?v=20261214a",
+      "@lezer/cpp":                  "/static/lib/cm/lezer-cpp.js?v=20261214a",
+      "@lezer/java":                 "/static/lib/cm/lezer-java.js?v=20261214a",
+      "@lezer/rust":                 "/static/lib/cm/lezer-rust.js?v=20261214a",
+      "@codemirror/autocomplete":     "/static/lib/cm/autocomplete.js?v=20261214a",
+      "@codemirror/language":        "/static/lib/cm/language.js?v=20261214a",
+      "@codemirror/lang-python":     "/static/lib/cm/lang-python.js?v=20261214a",
+      "@codemirror/lang-javascript": "/static/lib/cm/lang-javascript.js?v=20261214a",
+      "@codemirror/lang-json":       "/static/lib/cm/lang-json.js?v=20261214a",
+      "@codemirror/lang-html":       "/static/lib/cm/lang-html.js?v=20261214a",
+      "@codemirror/lang-css":        "/static/lib/cm/lang-css.js?v=20261214a",
+      "@codemirror/lang-markdown":   "/static/lib/cm/lang-markdown.js?v=20261214a",
+      "@codemirror/lang-xml":        "/static/lib/cm/lang-xml.js?v=20261214a",
+      "@codemirror/lang-cpp":        "/static/lib/cm/lang-cpp.js?v=20261214a",
+      "@codemirror/lang-java":       "/static/lib/cm/lang-java.js?v=20261214a",
+      "@codemirror/lang-rust":       "/static/lib/cm/lang-rust.js?v=20261214a",
+      "@codemirror/lang-sql":        "/static/lib/cm/lang-sql.js?v=20261214a",
+      "@codemirror/theme-one-dark":  "/static/lib/cm/theme-one-dark.js?v=20261214a"
     }
   }
   </script>
@@ -207,7 +207,7 @@
   
   var boot = function() {
     var s = document.createElement('script');
-    s.src = '/static/app.js?v=20261212c';  // app.js 有更新时递增版本戳，防浏览器缓存旧版（V5.0 起与 style.css 及 /static/lib/ 全部静态资源戳统一为本批发布时间戳 20261212c，下次改动任一静态资源时整批递增）
+    s.src = '/static/app.js?v=20261214a';  // app.js 有更新时递增版本戳，防浏览器缓存旧版（V5.0 起与 style.css 及 /static/lib/ 全部静态资源戳统一为本批发布时间戳 20261214a，下次改动任一静态资源时整批递增）
     document.body.appendChild(s);
   };
   Promise.race([

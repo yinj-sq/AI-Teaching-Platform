@@ -1,4 +1,4 @@
-# Windows 部署与使用指南（小白版）— AI Teaching Platform V6.2.1
+# Windows 部署与使用指南（小白版）— AI Teaching Platform V6.2.2
 
 这份文档假设你**完全没接触过服务器**。每个步骤都写成三件事：
 **做什么 → 具体怎么做 → 正常应该看到什么**。照着从上往下做即可。
@@ -45,7 +45,7 @@
 
 ### 2.2 运行安装包
 
-**做什么**：双击 `AI-Teaching-Platform-V6.2.1-Setup.exe`，一路点"下一步"。
+**做什么**：双击 `AI-Teaching-Platform-V6.2.2-Setup.exe`，一路点"下一步"。
 
 **正常应该看到**：进度条走完，安装到 `C:\AITP`（默认路径，不建议改）。
 
@@ -347,11 +347,13 @@ C:\AITP\venv\Scripts\python.exe reset_admin_password.py
 ```text
 1. 先备份一次（backup_mongodb.bat）——留一份能回滚的
 2. 记录当前版本号（看后台页面最下方的页脚版本）
-3. 停止服务（services.msc 里停"AI-Teaching-Backend"）
+3. 停止服务：新版安装器会自动停止旧服务并等待 nssm.exe 释放后再覆盖文件
+   （不会弹出“无法打开 C:\AITP\nssm.exe 进行写入”提示）；如担心旧服务卡住，
+   也可先在 services.msc 停"AI-Teaching-Backend"
 4. 运行新版 Setup.exe，装到同一个目录 C:\AITP
    （安装器会保留 deploy\.env 和 data\，不会丢配置和数据）
 5. 对比 backend\.env.example，看 .env 有没有新增的键——只补缺的，别整体覆盖
-6. 启动服务，登录后台验证：学生列表 → 作业 → 用量统计
+6. 安装器会自动注册并启动服务，登录后台验证：学生列表 → 作业 → 用量统计
 ```
 
 > **升级后两大常见坑**：
@@ -498,9 +500,9 @@ icacls "deploy\.env" /inheritance:r /grant:r "*S-1-5-18:(R,W)" "*S-1-5-32-544:(R
 - 前端的对外地址以 `PUBLIC_BASE_URL` 为准，同源部署留空最安全；
 - 永远不要设置 `AITP_ALLOW_INSECURE_LAUNCH` 环境变量（那是跳过安全检查的后门，安装脚本都不会写它）。
 
-### 7.7 自检：我装的是不是 V6.2.1 最新版？
+### 7.7 自检：我装的是不是 V6.2.2 最新版？
 
-浏览器打开后台，看**页面最下方的页脚**应显示 `v6.2.1`；
+浏览器打开后台，看**页面最下方的页脚**应显示 `v6.2.2`；
 开发者还可以确认前端入口资源戳为 `20261017`（F12 → Network → 看 `app.js?v=20261017`）。
 注意：生产机上的 `C:\AITP` 和源码目录是两份东西，改了源码 ≠ 已完成部署，升级必须走 6.3 的流程。
 

@@ -1,5 +1,5 @@
 ﻿; ============================================================
-; AI Teaching Platform V6.2.1 Setup Script (NSIS)
+; AI Teaching Platform V6.2.2 Setup Script (NSIS)
 ; Copyright (c) 2026 YINJUN
 ; ============================================================
 
@@ -13,7 +13,7 @@ Var NEWENV   ; 1 = deploy\.env 由本次安装新建（否则保留已有配置�
 
 ; ==================== Product Information ====================
 !define PRODUCT_NAME "AI Teaching Platform"
-!define PRODUCT_VERSION "6.2.1"
+!define PRODUCT_VERSION "6.2.2"
 !define PRODUCT_PUBLISHER "YINJUN"
 !define PRODUCT_WEB_SITE ""   ; 无公开官网，留空（卸载/属性页网址空白）
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
@@ -21,7 +21,7 @@ Var NEWENV   ; 1 = deploy\.env 由本次安装新建（否则保留已有配置�
 
 ; ==================== Setup Information ====================
 Name "${PRODUCT_NAME} V${PRODUCT_VERSION}"
-OutFile "AI-Teaching-Platform-V6.2.1-Setup.exe"
+OutFile "AI-Teaching-Platform-V6.2.2-Setup.exe"
 InstallDir "C:\AITP"
 InstallDirRegKey HKLM "Software\${PRODUCT_NAME}" "Install_Dir"
 RequestExecutionLevel admin
@@ -39,7 +39,7 @@ VIAddVersionKey "FileVersion" "${PRODUCT_VERSION}.0"
 VIAddVersionKey "CompanyName" "${PRODUCT_PUBLISHER}"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 ${PRODUCT_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Setup Program"
-VIAddVersionKey "OriginalFilename" "AI-Teaching-Platform-V6.2.1-Setup.exe"
+VIAddVersionKey "OriginalFilename" "AI-Teaching-Platform-V6.2.2-Setup.exe"
 
 ; ==================== Icon Settings ====================
 Icon "icon.ico"
@@ -75,7 +75,29 @@ UninstallIcon "icon.ico"
 ; ==================== Install Sections ====================
 Section "!Main Program" SecMain
   SectionIn RO
-  
+
+  ; 覆盖安装：先停止正在运行的旧服务，释放被占用的 nssm.exe（以及 venv 内
+  ; Python/DLL）文件句柄，避免 NSIS 覆盖 C:\AITP\nssm.exe 时弹出
+  ; “无法打开文件进行写入”的 Abort/Retry/Ignore 对话框。
+  DetailPrint "Stopping existing backend service (if any)..."
+  nsExec::ExecToStack '"$SYSDIR\sc.exe" query AI-Teaching-Backend'
+  Pop $0
+  Pop $1
+  ${If} $0 == 0
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command "Stop-Service -Name AI-Teaching-Backend -Force -ErrorAction SilentlyContinue; (Get-Service -Name AI-Teaching-Backend -ErrorAction SilentlyContinue).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped,[TimeSpan]::FromSeconds(30))"'
+    Pop $0
+    ${If} $0 != 0
+      DetailPrint "WARNING: graceful stop timed out; forcing service process termination..."
+      nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /F /FI "SERVICES eq AI-Teaching-Backend"'
+      nsExec::ExecToLog '"$SYSDIR\sc.exe" stop AI-Teaching-Backend'
+    ${EndIf}
+    ; 等待 NSSM 进程完全退出，确保 nssm.exe 文件句柄已释放
+    Sleep 1500
+    DetailPrint "Existing service stopped; continuing installation."
+  ${Else}
+    DetailPrint "No existing backend service found; fresh install."
+  ${EndIf}
+
   SetOutPath "$INSTDIR"
   
   ; 排除列表：.agents（agent 配置目录）与 .gitignore（git 忽略规则）为开发

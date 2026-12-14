@@ -101,7 +101,9 @@ _OUTPUT_LIMIT_BYTES = 200_000 * 4  # 字符上限 × UTF-8 最大 4 字节，足
 # DB 往返等任务抢占线程——沙箱并发一高即可占满默认执行器、拖垮全部
 # 业务请求。独立 8 线程池隔离：即使沙箱全部占满也不影响业务线程。
 # 注意：本模块为同步模块，无 asyncio 依赖，模块级创建线程池是安全的。
-_SANDBOX_EXECUTOR = _ThreadPoolExecutor(max_workers=8, thread_name_prefix="sandbox")
+_SANDBOX_EXECUTOR = _ThreadPoolExecutor(
+    max_workers=max(4, min(int(os.environ.get("SANDBOX_MAX_WORKERS", "16") or 16), 64)),
+    thread_name_prefix="sandbox")
 
 
 def _windows_assign_job(h_process: int) -> bool:
@@ -602,8 +604,17 @@ def _win_ensure_sandbox_account(*, provision_only: bool = False):
             return None
 
 
+def _win_acls_marker_file() -> str:
+    return os.path.join(_project_root(), "deploy", "sandbox_acls_ready.txt")
+
+
 def _win_ensure_platform_acls(acct_name: str) -> bool:
-    """一次性应用平台级 ACL：敏感目录 DENY + venv 授权。成功才缓存。"""
+    """一次性应用平台级 ACL：敏感目录 DENY + venv 授权。成功才缓存。
+
+    V6.2.2：成功后把账户名写入 deploy/sandbox_acls_ready.txt。服务重启后
+    若标记与当前沙箱账户一致，直接认为平台 ACL 已就绪，避免每次重启后
+    第一个运行代码的学生等待 1~2 分钟重新递归 icacls（venv + Python 数万文件）。
+    """
     global _win_acls_ready, _win_acls_failed
     with _win_acls_lock:
         if _win_acls_ready:
@@ -611,6 +622,15 @@ def _win_ensure_platform_acls(acct_name: str) -> bool:
         if _win_acls_failed:
             # 终审修复：失败已缓存，本次进程不再重跑慢 ACL（原每次执行 45s+）
             return False
+        marker = _win_acls_marker_file()
+        try:
+            if os.path.isfile(marker):
+                with open(marker, encoding="utf-8") as _f:
+                    if _f.read().strip() == acct_name:
+                        _win_acls_ready = True
+                        return True
+        except OSError:
+            pass
         ok = True
         proj = _project_root()
         for _d in _SANDBOX_SENSITIVE_DIRS:
@@ -628,6 +648,11 @@ def _win_ensure_platform_acls(acct_name: str) -> bool:
                 ok = False
         if ok:
             _win_acls_ready = True
+            try:
+                with open(marker, "w", encoding="utf-8") as _f:
+                    _f.write(acct_name + "\n")
+            except OSError as _e:
+                _sandbox_logger().warning("沙箱 ACL 就绪标记写入失败（不影响本次运行）：%s", _e)
         else:
             _win_acls_failed = True
             _sandbox_logger().warning("沙箱 ACL 应用不完整：本进程将降级为进程内防护（重启后重试）")
@@ -967,26 +992,21 @@ def run_code_sandbox(
         _preamble = (
             _exec_hide
             + "# --- sandbox preamble: GUI compatibility layer ---\n"
-            "# 1) matplotlib: plt.show() -> auto-save PNG as base64\n"
-            "try:\n"
-            "    import matplotlib as _mpl\n"
-            "    _mpl.use('Agg')\n"
+            "# 1) matplotlib 延迟加载：只有学生真的 import 时才加载，\n"
+            "#    避免每次运行都付 matplotlib/numpy 约 2 秒的启动开销\n"
+            "def _sandbox_show(*args, **kwargs):\n"
+            "    import os as _os, base64 as _b64\n"
             "    import matplotlib.pyplot as _plt\n"
-            "    def _sandbox_show(*args, _plt=_plt, **kwargs):\n"
-            "        import os as _os, base64 as _b64\n"
-            f"        _png = _os.path.join({_tmp_dir_repr}, '_figure.png')\n"
-            "        _plt.savefig(_png, dpi=100, bbox_inches='tight')\n"
-            "        _plt.close('all')\n"
-            "        with open(_png, 'rb') as _f:\n"
-            "            _data = _b64.b64encode(_f.read()).decode()\n"
-            "        print(f'__SANDBOX_FIGURE__:{_data}')\n"
-            "    _plt.show = _sandbox_show\n"
-            "except Exception:\n"
-            "    pass\n"
+            f"    _png = _os.path.join({_tmp_dir_repr}, '_figure.png')\n"
+            "    _plt.savefig(_png, dpi=100, bbox_inches='tight')\n"
+            "    _plt.close('all')\n"
+            "    with open(_png, 'rb') as _f:\n"
+            "        _data = _b64.b64encode(_f.read()).decode()\n"
+            "    print(f'__SANDBOX_FIGURE__:{_data}')\n"
             "# 2) tkinter / pygame: 服务端沙箱无显示器，提前拦截\n"
             "import builtins as __builtins__\n"
             "_orig_import = __builtins__.__import__\n"
-            "def _sandbox_import(name, *args, __orig=_orig_import, **kwargs):\n"
+            "def _sandbox_import(name, *args, __orig=_orig_import, __show=_sandbox_show, **kwargs):\n"
             "    _m = name.split('.')[0].lower()\n"
             "    if _m in ('tkinter', 'tk', 'pygame', 'turtle', 'pyglet', 'panda3d', 'pyqt5', 'pyqt6', 'pyside2', 'pyside6', 'wx'):\n"
             "        raise ImportError(\n"
@@ -995,6 +1015,26 @@ def run_code_sandbox(
             "            f'\\n  - 数据可视化 → matplotlib（plt.show() 自动显示在 Notebook 中）'\n"
             "            f'\\n  - 游戏开发 → 请在本地 Python 环境中运行'\n"
             "        )\n"
+            "    if _m == 'matplotlib':\n"
+            "        _mod = __orig(name, *args, **kwargs)\n"
+            "        if name == 'matplotlib':\n"
+            "            try:\n"
+            "                _mod.use('Agg')\n"
+            "            except Exception:\n"
+            "                pass\n"
+            "            try:\n"
+            "                import sys as _sys\n"
+            "                _plt = _sys.modules.get('matplotlib.pyplot')\n"
+            "                if _plt is not None:\n"
+            "                    _plt.show = __show\n"
+            "            except Exception:\n"
+            "                pass\n"
+            "        elif name == 'matplotlib.pyplot':\n"
+            "            try:\n"
+            "                _mod.show = __show\n"
+            "            except Exception:\n"
+            "                pass\n"
+            "        return _mod\n"
             "    return __orig(name, *args, **kwargs)\n"
             "__builtins__.__import__ = _sandbox_import\n"
             "# 将原始 import 捕获到 _sandbox_import 的默认参数中，故此处删除全局名不影响导入，\n"

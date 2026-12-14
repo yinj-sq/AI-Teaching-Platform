@@ -1,4 +1,4 @@
-# AI 教学平台 V6.2.1（AI Teaching Platform）
+# AI 教学平台 V6.2.2（AI Teaching Platform）
 
 一句话介绍：这是给学校机房用的「AI 教学全家桶」——
 **老师**用一个管理后台管班级、作业、AI 模型和用量；

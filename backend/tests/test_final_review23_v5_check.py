@@ -43,19 +43,33 @@ def _reset():
 def test_version_strings_consistent():
     _reset()
     js = (PROJECT / "frontend" / "app.js").read_text(encoding="utf-8")
-    _check("前端 APP_VERSION = 6.2.1", "const APP_VERSION = '6.2.1';" in js)
+    _check("前端 APP_VERSION = 6.2.2", "const APP_VERSION = '6.2.2';" in js)
     main = (BACKEND / "main.py").read_text(encoding="utf-8")
-    _check("后端 FastAPI version=\"6.2.1\"", 'version="6.2.1"' in main)
+    _check("后端 FastAPI version=\"6.2.2\"", 'version="6.2.2"' in main)
     nsi = (PROJECT / "pack" / "setup.nsi").read_text(encoding="utf-8")
-    _check("NSIS PRODUCT_VERSION = 6.2.1", '!define PRODUCT_VERSION "6.2.1"' in nsi)
-    _check("NSIS 输出文件为 V6.2.1", 'OutFile "AI-Teaching-Platform-V6.2.1-Setup.exe"' in nsi)
+    _check("NSIS PRODUCT_VERSION = 6.2.2", '!define PRODUCT_VERSION "6.2.2"' in nsi)
+    _check("NSIS 输出文件为 V6.2.2", 'OutFile "AI-Teaching-Platform-V6.2.2-Setup.exe"' in nsi)
     _check("NSIS 4 段版本约定注释存在（防误改回 4 段）", "切勿把 PRODUCT_VERSION 改成" in nsi)
     html = (PROJECT / "frontend" / "index.html").read_text(encoding="utf-8")
-    _check("静态资源戳 20261212c 全量（app.js + style.css）",
-           "app.js?v=20261212c" in html and "style.css?v=20261212c" in html)
+    _check("静态资源戳 20261214a 全量（app.js + style.css）",
+           "app.js?v=20261214a" in html and "style.css?v=20261214a" in html)
     bat = (PROJECT / "start.bat").read_bytes()
-    _check("start.bat 标题 V6.2.1 且纯 ASCII",
-           b"V6.2.1" in bat and all(b < 128 for b in bat))
+    _check("start.bat 标题 V6.2.2 且纯 ASCII",
+           b"V6.2.2" in bat and all(b < 128 for b in bat))
+    assert _failed == 0
+
+
+def test_setup_stops_service_before_file_overwrite():
+    _reset()
+    nsi = (PROJECT / "pack" / "setup.nsi").read_text(encoding="utf-8")
+    stop_idx = nsi.find("Stopping existing backend service")
+    copy_idx = nsi.find('File /r /x venv')
+    nssm_idx = nsi.find('File "nssm.exe"')
+    _check("覆盖安装前先停旧服务（避免占用 nssm.exe）",
+           stop_idx > 0 and 0 < stop_idx < copy_idx < nssm_idx)
+    _check("停服务后等待 NSSM 退出释放文件句柄", "WaitForStatus" in nsi and "Sleep 1500" in nsi)
+    _check("优雅停止超时有强制结束服务进程兜底",
+           'taskkill.exe" /F /FI "SERVICES eq AI-Teaching-Backend"' in nsi)
     assert _failed == 0
 
 

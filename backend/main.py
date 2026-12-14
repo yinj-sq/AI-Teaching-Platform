@@ -184,7 +184,7 @@ async def lifespan(app: FastAPI):
 # 影响（测试依赖该方法而非 URL）。
 _is_production = settings.ENV == "production"
 app = FastAPI(
-    title="多模型 AI 聚合教学平台", version="6.2.1", lifespan=lifespan,
+    title="多模型 AI 聚合教学平台", version="6.2.2", lifespan=lifespan,
     docs_url=None if _is_production else "/docs",
     redoc_url=None if _is_production else "/redoc",
     openapi_url=None if _is_production else "/openapi.json",

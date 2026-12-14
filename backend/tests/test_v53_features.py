@@ -682,7 +682,7 @@ def test_frontend_v53_controls_present():
                    "['openai_responses'", "['grok_image'"):
         assert marker in js, f"前端缺少关键节点：{marker}"
     html = (project / "frontend" / "index.html").read_text(encoding="utf-8")
-    assert "app.js?v=20261212c" in html
+    assert "app.js?v=20261214a" in html
 
 
 # ── J. 迭代补充（V5.3 迭代）──────────────────────────────────────────────

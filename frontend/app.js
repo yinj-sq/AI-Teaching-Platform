@@ -26,7 +26,7 @@ const State = {
 
 const API_BASE = '';
 // 前端版本标识（与后端发布版本对齐，显示于页脚版权行与控制台）
-const APP_VERSION = '6.2.1';
+const APP_VERSION = '6.2.2';
 console.log(`[AI 教学平台] 前端版本 v${APP_VERSION}`);
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -2678,6 +2678,34 @@ async function _nbImportNotebookContent(text, fmt = '') {
   toast(`已导入 ${importedCells.length} 个cell（${detected}）`);
 }
 
+function nbStdinSummary(stdin) {
+  const s = String(stdin || '');
+  if (!s) return '标准输入';
+  const lines = s.replace(/\n$/, '').split('\n').length;
+  return `输入 ${lines} 行`;
+}
+
+function nbEditStdin(idx) {
+  const nb = State._notebook;
+  const cell = nb && nb.cells ? nb.cells[idx] : null;
+  if (!cell) return;
+  modal(`⌨ 标准输入 · 第 ${idx + 1} 个代码块`, `
+    <div style="font-size:12px;color:#6b7280;margin-bottom:8px;line-height:1.7;">
+      每行对应程序的一次 input()。例如 3 号题 C2-13：第一行填评委人数，接下来每行填一个评分：<br>
+      <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;">3</code>
+      <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;">80</code>
+      <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;">90</code>
+      <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;">70</code>
+    </div>
+    <textarea id="nb-stdin-edit" rows="12" spellcheck="false" placeholder="每行一个输入…" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:Consolas,monospace;font-size:13px;line-height:1.6;resize:vertical;">${escapeHtml(cell.stdin || '')}</textarea>`, () => {
+    cell.stdin = $('#nb-stdin-edit')?.value || '';
+    const btn = document.querySelector(`.nb-stdin-btn[data-stdin-idx="${idx}"]`);
+    if (btn) btn.textContent = '⌨ ' + nbStdinSummary(cell.stdin);
+    return true;
+  }, { okText: '保存', width: '560px' });
+  setTimeout(() => { const ta = $('#nb-stdin-edit'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 50);
+}
+
 function nbRenderCells() {
   const root = $('#nb-cells');
   if (!root) return;
@@ -2700,7 +2728,7 @@ function nbRenderCells() {
         </label>
         <span style="font-size:11px;color:${cell.type==='markdown'?'#b8860b':'#61afef'};font-weight:600;">${cell.type==='markdown'?'📝 Markdown':'🐍 Python'} [${idx+1}]</span>
         <span style="flex:1;"></span>
-        <input class="nb-stdin" data-stdin-idx="${idx}" placeholder="标准输入" style="width:130px;padding:2px 8px;font-size:11px;font-family:Consolas,monospace;border:1px solid ${cell.type==='markdown'?'#d1d5db':'#4a505a'};border-radius:3px;background:${cell.type==='markdown'?'#fff':'#0d1117'};color:${cell.type==='markdown'?'#333':'#c9d1d9'};display:${cell.type==='markdown'?'none':''};" value="${escapeHtml(cell.stdin||'')}" />
+        ${cell.type==='code' ? `<button class="btn btn-sm nb-stdin-btn" data-stdin-idx="${idx}" title="设置标准输入（支持多行，每行对应一次 input()）" style="font-size:11px;padding:2px 8px;border:1px solid #4a505a;border-radius:3px;background:#0d1117;color:#c9d1d9;cursor:pointer;">⌨ ${nbStdinSummary(cell.stdin)}</button>` : ''}
         ${cell.type==='code'?`<button class="btn btn-sm nb-run-btn" data-idx="${idx}" style="font-size:11px;padding:2px 10px;background:#98c379;color:#1e2127;border:none;border-radius:3px;cursor:pointer;font-weight:600;">▶ 运行</button>`:''}
         <button class="btn btn-sm nb-del-btn" data-idx="${idx}" style="font-size:11px;padding:2px 8px;background:transparent;color:#7f848e;border:1px solid #4a505a;border-radius:3px;cursor:pointer;">✕</button>
       </div>
@@ -2739,9 +2767,9 @@ function nbRenderCells() {
   root.querySelectorAll('.nb-source, .nb-source-fallback').forEach(ta => {
     ta.oninput = () => { const i = parseInt(ta.dataset.idx); nb.cells[i].source = ta.value; if (State._collabRoom && nb.cells[i]?.id) _onCellEdit(nb.cells[i].id, ta.value); };
   });
-  // stdin 输入
-  root.querySelectorAll('.nb-stdin').forEach(inp => {
-    inp.oninput = () => { const i = parseInt(inp.dataset.stdinIdx); nb.cells[i].stdin = inp.value; };
+  // stdin 输入：多行输入弹窗（单行 input 无法为多个 input() 提供多行数据）
+  root.querySelectorAll('.nb-stdin-btn').forEach(btn => {
+    btn.onclick = () => nbEditStdin(parseInt(btn.dataset.stdinIdx));
   });
   // cell 复选框
   root.querySelectorAll('.nb-cell-cb').forEach(cb => {
@@ -7510,7 +7538,7 @@ async function assignmentFromBank(classes) {
   const items = data.items || [];
   const selected = new Set();
   const scoreOverrides = {};
-  // V6.2.1：默认分值方案（与后端 default_scores 一致）
+  // V6.2.2：默认分值方案（与后端 default_scores 一致）
   const defaultScores = (n) => {
     if (n <= 0) return [];
     if (n === 1) return [10];

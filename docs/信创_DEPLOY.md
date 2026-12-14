@@ -251,7 +251,7 @@ mongodump --db ai_classroom --out /backup/$(date +%Y%m%d)  # 备份数据库
 
 **升级新版本**：先备份（上面最后一条）→ 覆盖新代码到 `/opt/ai-teaching-platform`
 （**保留 `deploy/` 和 `data/` 目录**；建议先删除旧 `docs/`，新版已移除的文档不会自动消失）
-→ **重装依赖**（V5.3.0 起新增了 websockets 等，V6.2.1 继续依赖）：
+→ **重装依赖**（V5.3.0 起新增了 websockets 等，V6.2.2 继续依赖）：
 `./venv/bin/pip install -r backend/requirements-linux.txt -i https://pypi.tuna.tsinghua.edu.cn/simple`
 → `sudo systemctl restart ai-teaching-backend`。
 
