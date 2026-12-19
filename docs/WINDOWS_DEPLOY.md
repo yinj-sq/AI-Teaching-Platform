@@ -1,4 +1,4 @@
-# Windows 部署与使用指南（小白版）— AI Teaching Platform V6.2.2
+# Windows 部署与使用指南（小白版）— AI Teaching Platform V6.4.1
 
 这份文档假设你**完全没接触过服务器**。每个步骤都写成三件事：
 **做什么 → 具体怎么做 → 正常应该看到什么**。照着从上往下做即可。
@@ -45,7 +45,7 @@
 
 ### 2.2 运行安装包
 
-**做什么**：双击 `AI-Teaching-Platform-V6.2.2-Setup.exe`，一路点"下一步"。
+**做什么**：双击 `AI-Teaching-Platform-V6.4.1-Setup.exe`，一路点"下一步"。
 
 **正常应该看到**：进度条走完，安装到 `C:\AITP`（默认路径，不建议改）。
 
@@ -141,6 +141,21 @@
 > - **Agnes AI**：`agnes-3.0-flash`、`agnes-3.0-pro`（语言）；`agnes-image-2.5-flash`（图像）；
 >   `agnes-video-2.5`、`agnes-video-2.5-flash`（视频）。国内站 Base URL
 >   `https://api.agnes-ai.cn/v1`，国际站 `https://apihub.agnes-ai.com/v1`。
+> - **Google Gemini**（2026 年 12 月联网核对，模型以官方同步列表为准）：
+>   对话/编程用 OpenAI 兼容入口 —— Base URL 填
+>   `https://generativelanguage.googleapis.com/v1beta/openai`（只填
+>   `https://generativelanguage.googleapis.com/v1beta` 或根地址，平台也会自动补
+>   `/openai/chat/completions`），模型如 `gemini-3.5-flash`、`gemini-3.1-pro-preview`、
+>   `gemini-3-flash-preview`、`gemini-3.1-flash-lite`；OpenAI 兼容层是 beta，不支持
+>   `/v1/responses`，不要选 Responses/Anthropic 协议。
+>   图像选协议「图像 · Google Gemini 原生」、Base URL 填
+>   `https://generativelanguage.googleapis.com/v1beta`，模型如 `gemini-3.1-flash-image`
+>   （Nano Banana 2）、`gemini-3.1-flash-lite-image`、`gemini-3-pro-image`（Nano Banana Pro）；
+>   Gemini 3 图像系列会按所选尺寸自动附带 `imageConfig.imageSize`（512/1K/2K/4K）。
+>   视频选协议「视频 · Google Veo」、Base URL 填
+>   `https://generativelanguage.googleapis.com`，模型如 `veo-3.1-generate-preview`
+>   （Google 已把 Gemini API 的 Veo 3.1 preview 系列列入迁移计划，若账号只提供
+>   `gemini-omni-*` 等新视频接口，需等待平台后续适配）。
 >
 > **工具调用（Tool Calls）**：DeepSeek V4、MiniMax M4/M3、Agnes 3.0 都支持函数调用。
 > 平台对 OpenAI 格式的 `tools` 字段原样转发；Claude Code / Codex 等客户端的工具流
@@ -150,11 +165,11 @@
 
 | 你的模型 | 选哪项 |
 |---|---|
-| 普通对话模型（DeepSeek / 通义 / Kimi / GPT / MiniMax / Agnes 等） | 「OpenAI 兼容格式」（默认，最常用） |
+| 普通对话模型（DeepSeek / 通义 / Kimi / GPT / MiniMax / Agnes / Gemini 等） | 「OpenAI 兼容格式」（默认，最常用；Gemini Base URL 填 `/v1beta/openai` 或 `/v1beta`/根地址） |
 | Claude 系列，或中转站说"仅限 Claude Code"；DeepSeek / MiniMax / Agnes 的 Anthropic 端点 | 「Anthropic 兼容格式」 |
 | 商汤 SenseNova 等 Responses 端点 | 「OpenAI Responses API」（见 3.4） |
-| 文生图（DALL·E / gpt-image / Nano Banana / Grok / MiniMax-H3-Image / Agnes Image 等） | 图像类别下对应的厂商项 |
-| 生成视频（Sora / 可灵 / Seedance / 海螺 / MiniMax H3 / Agnes Video 2.5 / Veo 等） | 视频类别下对应的厂商项 |
+| 文生图（DALL·E / gpt-image / Nano Banana / Grok / MiniMax-H3-Image / Agnes Image 等） | 图像类别下对应的厂商项；Gemini 官方直连选「Google Gemini 原生」 |
+| 生成视频（Sora / 可灵 / Seedance / 海螺 / MiniMax H3 / Agnes Video 2.5 / Veo 等） | 视频类别下对应的厂商项；Gemini Veo 官方直连选「Google Veo」 |
 | 语音识别 / 语音合成（腾讯 / 阿里 / 字节 / 讯飞 / MiniMax / DeepSeek） | 音频类别下对应的厂商项（见 3.5） |
 
 **中转站排障小抄**：测试失败时平台会自动换个协议再试一遍并给出建议文字；
@@ -246,8 +261,9 @@
   主观题、填空题都支持，发布后图片也会复制到学生作业文件夹
 - **Python 题库不会写？** 打开 `docs/出题指南/Python出题指南.md`，里面有两类题型的写法说明；
   也可以直接把 `docs/出题指南/Python样题导入包.zip` 导入作业管理，改一改就能用
-- **学生自主练习**：学生端左侧「🧪 Python 题库」内置 123 道真题（含图片），可在线运行、查看答案
-- **从题库布置作业**：作业管理 →「📚 从题库布置作业」，按题号/知识点勾选，公式图/表格自动带入；
+- **学生自主练习**：学生端左侧「🧪 Python 题库」内置 123 道真题（含图片），可在线运行、查看答案；点击运行会弹出真实执行流程图（逐行高亮 + 变量快照）。V6.4 起题库支持难度分层（基础/进阶/挑战）、知识点图谱、提交自测、错题本与学习看板；代码完整且静态分析无法生成流程图时会尝试 AI 辅助绘制；代码仍含 ①②③/____ 占位符、只有注释或存在语法错误/不完整时会直接提示，不调用模型。AI 编程模式 Notebook 每个代码块也有「🧩 流程图」按钮；教师批改作业时可点「🧩 流程图」在不关闭批改面板的情况下查看学生代码执行流程
+- **题库学情**：左侧「🧪 题库学情」按班级/时间查看学生练习人次、知识点掌握度、难度分层进度、错题最多题目和学生错题本/练习留痕（V6.4 新增）。
+- **从题库布置作业**：作业管理 →「📚 从题库布置作业」，按题号/知识点/难度勾选，公式图/表格自动带入；
   默认 2 空 5/5、3 空 3/3/4、4 空 2.5×4，其它空数均分 10 分，生成前可逐题逐空修改；
   学生「我的作业」只看到老师挑选的正式任务，题库继续用于自主练习
 
@@ -500,10 +516,10 @@ icacls "deploy\.env" /inheritance:r /grant:r "*S-1-5-18:(R,W)" "*S-1-5-32-544:(R
 - 前端的对外地址以 `PUBLIC_BASE_URL` 为准，同源部署留空最安全；
 - 永远不要设置 `AITP_ALLOW_INSECURE_LAUNCH` 环境变量（那是跳过安全检查的后门，安装脚本都不会写它）。
 
-### 7.7 自检：我装的是不是 V6.2.2 最新版？
+### 7.7 自检：我装的是不是 V6.4.1 最新版？
 
-浏览器打开后台，看**页面最下方的页脚**应显示 `v6.2.2`；
-开发者还可以确认前端入口资源戳为 `20261017`（F12 → Network → 看 `app.js?v=20261017`）。
+浏览器打开后台，看**页面最下方的页脚**应显示 `v6.4.1`；
+开发者还可以确认前端入口资源戳为 `20261215e`（F12 → Network → 看 `app.js?v=20261215e`）。
 注意：生产机上的 `C:\AITP` 和源码目录是两份东西，改了源码 ≠ 已完成部署，升级必须走 6.3 的流程。
 
 ---

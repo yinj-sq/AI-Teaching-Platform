@@ -227,6 +227,98 @@ r = client.post("/student/run-code", json={"code": "import subprocess; subproces
 check("沙箱命令执行拦截", "禁止" in r.json().get("stderr", ""), r.json().get("stderr", "")[:60])
 r = client.post("/admin/assignments/run-code", json={"code": "print('admin-sb')"}, headers=admin_headers)
 check("教师沙箱", r.json().get("returncode") == 0, f"{r.status_code}")
+r = client.post("/student/run-code", json={
+    "code": "n = 2\ns = 0\nfor i in range(n):\n    s = s + i\nprint(s)",
+    "flowchart": True,
+}, headers=stu1_headers)
+fc = r.json() if r.status_code == 200 else {}
+check("学生运行代码返回流程图与轨迹",
+      bool((fc.get("flowchart") or {}).get("ok"))
+      and len((fc.get("flowchart") or {}).get("nodes") or []) >= 5
+      and len(fc.get("trace") or []) >= 3
+      and "1" in fc.get("stdout", ""),
+      f"{r.status_code} {str(fc)[:120]}")
+r = client.post("/student/notebook/run", json={
+    "session_id": "e2e-flow", "code": "a = 2\nprint(a * 3)", "flowchart": True,
+}, headers=stu1_headers)
+nbf = r.json() if r.status_code == 200 else {}
+check("Notebook 运行返回流程图与轨迹",
+      bool((nbf.get("flowchart") or {}).get("ok"))
+      and len(nbf.get("trace") or []) >= 2 and "6" in nbf.get("stdout", ""),
+      f"{r.status_code} {str(nbf)[:120]}")
+r = client.post("/admin/assignments/run-code", json={
+    "code": "b = 3\nprint(b + 1)", "flowchart": True,
+}, headers=admin_headers)
+adf = r.json() if r.status_code == 200 else {}
+check("教师试运行返回流程图与轨迹",
+      bool((adf.get("flowchart") or {}).get("ok"))
+      and len(adf.get("trace") or []) >= 2 and "4" in adf.get("stdout", ""),
+      f"{r.status_code} {str(adf)[:120]}")
+
+# Python 题库 V6.4：知识图谱 / 练习留痕 / 错题本 / 学情分析
+_bank_p = Path(__file__).resolve().parent.parent / "assets" / "python_bank" / "questions.json"
+_bank_qs = json.loads(_bank_p.read_text(encoding="utf-8"))["questions"]
+_q3 = next(q for q in _bank_qs if q["id"] == "q3")
+_q98 = next(q for q in _bank_qs if q["id"] == "q98")
+def _bank_ans(q):
+    c = q["template"]
+    for i, b in enumerate(q.get("blanks") or []):
+        if i < 10:
+            c = c.replace("①②③④⑤⑥⑦⑧⑨⑩"[i], str((b.get("answers") or ["____"])[0]), 1)
+    return c
+r = client.get("/student/python-bank/graph", headers=stu1_headers)
+_g = r.json() if r.status_code == 200 else {}
+check("题库知识图谱接口", r.status_code == 200 and len(_g.get("nodes") or []) >= 12 and _g.get("edges"),
+      f"{r.status_code}")
+r = client.get("/student/python-bank?difficulty=1", headers=stu1_headers)
+_list = r.json() if r.status_code == 200 else {}
+r_kp = client.get("/student/python-bank?knowledge=list", headers=stu1_headers)
+_kplist = r_kp.json() if r_kp.status_code == 200 else {}
+check("题库难度/知识点筛选", r.status_code == 200 and _list.get("count", 0) >= 1
+      and all(it.get("difficulty") == 1 for it in _list.get("items") or [])
+      and r_kp.status_code == 200 and _kplist.get("count", 0) >= 1
+      and all("list" in (it.get("knowledge_points") or []) for it in _kplist.get("items") or []),
+      f"{r.status_code}/{r_kp.status_code} {_list.get('count')}/{_kplist.get('count')}")
+r = client.post("/student/run-code", json={"code": "print('practice')", "practice_qid": "q98"}, headers=stu1_headers)
+check("练习运行留痕", r.status_code == 200 and r.json().get("practice_recorded") is True, f"{r.status_code}")
+_bad3 = _bank_ans(_q3).replace("score.append(   a   )", "score.append(1)")
+r = client.post("/student/python-bank/q3/check", json={"code": _bad3}, headers=stu1_headers)
+_chk = r.json() if r.status_code == 200 else {}
+check("题库自测答错进入错题本", r.status_code == 200 and _chk.get("passed") is False
+      and _chk.get("score", 100) < 100, f"{r.status_code} {str(_chk)[:100]}")
+r = client.get("/student/python-bank/dashboard", headers=stu1_headers)
+_dash = r.json() if r.status_code == 200 else {}
+check("学生练习看板/错题本", r.status_code == 200
+      and any(it.get("id") == "q3" for it in _dash.get("wrong_book") or [])
+      and "q98" in (_dash.get("progress") or {})
+      and _dash.get("knowledge_edges"), f"{r.status_code}")
+r = client.post("/student/python-bank/q3/check", json={"code": _bank_ans(_q3)}, headers=stu1_headers)
+_chk2 = r.json() if r.status_code == 200 else {}
+r = client.get("/student/python-bank/dashboard", headers=stu1_headers)
+_dash2 = r.json() if r.status_code == 200 else {}
+check("自测全对自动掌握并移出错题本", _chk2.get("passed") is True
+      and any(it.get("id") == "q3" for it in _dash2.get("mastered_questions") or [])
+      and all(it.get("id") != "q3" for it in _dash2.get("wrong_book") or []),
+      f"{_chk2.get('score')}")
+r = client.post("/student/python-bank/q3/answer-view", headers=stu1_headers)
+check("查看答案留痕接口", r.status_code == 200 and r.json().get("answer_code"), f"{r.status_code}")
+r = client.get(f"/admin/python-bank/analytics?class_id={class_id}", headers=admin_headers)
+_an = r.json() if r.status_code == 200 else {}
+check("教师端题库学情分析", r.status_code == 200 and _an.get("summary", {}).get("active_students", 0) >= 1
+      and _an.get("questions") and any(s.get("mastered", 0) >= 1 for s in _an.get("students") or []),
+      f"{r.status_code} {str(_an.get('summary'))[:120]}")
+r = client.get(f"/admin/python-bank/students/{profile.get('id','')}", headers=admin_headers)
+_sd = r.json() if r.status_code == 200 else {}
+check("教师查看学生练习详情", r.status_code == 200 and _sd.get("student", {}).get("id") == profile.get("id")
+      and _sd.get("summary", {}).get("mastered", 0) >= 1, f"{r.status_code}")
+r = client.get("/admin/python-bank/analytics", headers=stu1_headers)
+check("学生访问题库学情分析被拒(403)", r.status_code == 403, f"{r.status_code}")
+r = client.post("/student/python-bank/ai-flowchart", json={"code": "x = ①" + chr(10) + "print(x)", "qid": "q3"},
+                headers=stu1_headers)
+check("AI 辅助流程图拒绝占位符(400)", r.status_code == 400 and "占位符" in r.text, f"{r.status_code} {r.text[:80]}")
+r = client.post("/student/python-bank/ai-flowchart", json={"code": "if True:" + chr(10) + "print(1)"},
+                headers=stu1_headers)
+check("AI 辅助流程图拒绝不完整代码(400)", r.status_code == 400 and "语法错误" in r.text, f"{r.status_code} {r.text[:80]}")
 
 # ─────────────────────────────────────────
 # 7. 作业全流程

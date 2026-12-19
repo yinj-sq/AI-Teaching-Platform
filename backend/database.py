@@ -354,3 +354,10 @@ def init_db() -> None:
         }},
         upsert=True,
     )
+
+    # V6.4：题库练习留痕集合索引（幂等；失败不影响启动，业务路径也会惰性重试）
+    try:
+        from services.python_practice import ensure_indexes as _ensure_practice_indexes
+        _ensure_practice_indexes(database)
+    except Exception:
+        pass

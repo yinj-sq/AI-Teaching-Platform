@@ -11,10 +11,12 @@
 本模块为纯函数：只依赖 assignment/submission 数据字典（鸭子类型），
 不依赖 FastAPI/Flask/DB 上下文，可直接用 SimpleNamespace/dict 构造做单元测试。
 """
+import ast
 import difflib
 import logging
 import math
 import re
+from collections import defaultdict
 
 logger = logging.getLogger("fill_blank_grading")
 
@@ -95,15 +97,58 @@ def _normalize_spaces(s: str) -> str:
     return "".join(str(s).split())
 
 
+_PLAIN_NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+
+
+def _canonical_expr(text: str) -> str | None:
+    """把 Python 表达式/简单语句转成 AST 结构签名：忽略多余括号、引号风格与空白。
+
+    仅做解析不执行代码；解析失败返回 None。
+    """
+    src = str(text or "").strip()
+    if not src or len(src) > 300:
+        return None
+    for mode in ("eval", "exec"):
+        try:
+            tree = ast.parse(src, "<answer>", mode=mode)
+        except (SyntaxError, ValueError, TypeError):
+            continue
+        if not tree.body:
+            continue
+        return mode + ":" + ast.dump(tree, include_attributes=False)
+    return None
+
+
+def _numeric_equal(a: str, b: str) -> bool:
+    if not (_PLAIN_NUMBER_RE.match(a) and _PLAIN_NUMBER_RE.match(b)):
+        return False
+    try:
+        fa, fb = float(a), float(b)
+    except (ValueError, OverflowError):
+        return False
+    return fa == fb and fa == fa and fb == fb
+
+
 def _answers_match(student_ans: str, accepted: list[str], accepted_norm: list[str]) -> bool:
-    """宽松比较：先 strip 精确比较，再内部空格归一化比较（设计 §3.3）。"""
+    """宽松比较：精确 → 去空白 → AST/数值等价（如 (s-3) 与 s-3、'#' 与 "#"、8 与 8.0）。"""
     s = str(student_ans).strip()
     if not s:
         return False
     if s in accepted:
         return True
     s_norm = _normalize_spaces(s)
-    return s_norm in accepted_norm
+    if s_norm in accepted_norm:
+        return True
+    s_key = _canonical_expr(s)
+    for i, a in enumerate(accepted):
+        a_norm = accepted_norm[i] if i < len(accepted_norm) else _normalize_spaces(a)
+        if _numeric_equal(s_norm, a_norm):
+            return True
+        if s_key:
+            a_key = _canonical_expr(a)
+            if a_key and a_key == s_key:
+                return True
+    return False
 
 
 # ── 模板标记扫描（设计 §4.1）────────────────────────────────────────────
@@ -173,63 +218,76 @@ def _marker_chars_for(blank_no: int) -> tuple[str, str]:
 
 # ── 答案提取（设计 §5.4 extract_answer_from_line）──────────────────────
 
+def _linear_marker_match(literals: list[str], text: str) -> list[str] | None:
+    """线性匹配：模板字面量片段之间是任意填空（等价原非贪婪正则，但无回溯风险）。
+
+    literals 长度 = 填空数 + 1：[prefix, mid1, ..., suffix]。
+    成功返回每个填空捕获的原始文本列表；失败返回 None。
+    """
+    if not text.startswith(literals[0]):
+        return None
+    pos = len(literals[0])
+    caps: list[str] = []
+    last = len(literals) - 1
+    for idx in range(1, len(literals)):
+        lit = literals[idx]
+        if idx == last:
+            if lit:
+                if not text.endswith(lit):
+                    return None
+                end_pos = len(text) - len(lit)
+                if end_pos < pos:
+                    return None
+                caps.append(text[pos:end_pos])
+            else:
+                caps.append(text[pos:])
+            pos = len(text)
+        else:
+            found = text.find(lit, pos)
+            if found < 0:
+                return None
+            caps.append(text[pos:found])
+            pos = found + len(lit)
+    return caps
+
+
 def _extract_answer_from_line(student_line: str, template_line: str, blank_no: int) -> str | None:
     """从学生行中提取第 blank_no 空的学生答案；未作答/未替换标记返回 None。
 
-    用 difflib.SequenceMatcher 对比模板行与学生行，收集差异块：
-    1. 行完全相同 → 未作答；
-    2. 差异块含该空标记且学生已替换 → 返回学生侧块内容；
-    3. 上下文提取：用标记前后缀在整行中定位 → 提取中间段；
-    4. 兜底：单一差异块直接返回；
-    5. 结果仍含标记字符 → 视为未替换，返回 None。
+    优先线性定位（支持一行多个空，天然免疫 ReDoS）；失败再用 difflib 差异块兜底。
+    行长超过 _MAX_COMPARE_LINE 时视为无法定位（防止超长单行拖垮批改）。
     """
+    _MAX_COMPARE_LINE = 2048
     if not isinstance(student_line, str):
         student_line = str(student_line)
     if student_line == template_line:
+        return None
+    if len(template_line) > _MAX_COMPARE_LINE or len(student_line) > _MAX_COMPARE_LINE:
         return None
 
     marker_unicode, marker_ascii = _marker_chars_for(blank_no)
     marker = marker_unicode or marker_ascii
 
-    # 审查 P1：SequenceMatcher 对超长单行最坏 O(n²) 时间与内存（2MB×2MB
-    # 单行输入可达 TB 级），学生提交 2MB 上限文件且无行长度限制即可打挂
-    # 批改 worker。行超限视为无法定位该空（返回 None），不影响进程。
-    _MAX_COMPARE_LINE = 64 * 1024
-    if len(template_line) > _MAX_COMPARE_LINE or len(student_line) > _MAX_COMPARE_LINE:
-        return None
-
-    # V6.1：按模板字面量构造正则，支持一行多个空（print(②, ③)）。
-    # 只捕获每个空第一次出现的位置；行尾注释里重复出现的标记按通配处理，
-    # 学生是否顺带改注释都不影响结果。
     occ = _marker_occurrences(template_line)
     if occ:
-        parts: list[str] = []
-        seen: set[int] = set()
+        literals: list[str] = []
         pos = 0
-        for start, end, no in occ:
-            parts.append(re.escape(template_line[pos:start]))
-            if no not in seen:
-                parts.append(f"(?P<b{no}>.*?)")
-                seen.add(no)
-            else:
-                parts.append(r"(?:.*?)")
+        for start, end, _no in occ:
+            literals.append(template_line[pos:start])
             pos = end
-        parts.append(re.escape(template_line[pos:]))
-        try:
-            m = re.fullmatch("".join(parts), student_line)
-        except re.error:
-            m = None
-        if m is not None and blank_no in seen:
-            val = m.group(f"b{blank_no}")
-            if val is None:
+        literals.append(template_line[pos:])
+        caps = _linear_marker_match(literals, student_line)
+        if caps is not None:
+            first_idx = next((i for i, (_s, _e, no) in enumerate(occ) if no == blank_no), None)
+            if first_idx is None:
                 return None
-            val = val.strip()
+            val = caps[first_idx].strip()
             if not val or _has_marker(val):
                 return None
             return val
-        if m is not None:
-            return None
 
+    if len(template_line) > 1024 or len(student_line) > 1024:
+        return None
     sm = difflib.SequenceMatcher(None, template_line, student_line)
     ops = [op for op in sm.get_opcodes() if op[0] != "equal"]
 
@@ -267,6 +325,98 @@ def _extract_answer_from_line(student_line: str, template_line: str, blank_no: i
         if not _has_marker(sblock):
             return sblock.strip() or None
 
+    return None
+
+
+def _strip_inline_comment(line: str) -> str:
+    """去掉行内 # 注释（引号内的 # 保留），用于批改对齐时忽略注释改动。"""
+    q = ""
+    escaped = False
+    for i, ch in enumerate(str(line)):
+        if q:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == q:
+                q = ""
+        elif ch in "'\"":
+            q = ch
+        elif ch == "#":
+            return str(line)[:i]
+    return str(line)
+
+
+def _skeleton_match(template_line: str, student_line: str) -> bool:
+    """模板行（忽略空白与行尾注释、标记变通配）是否与学生行结构一致。
+
+    采用去空白 + 线性片段匹配，避免正则回溯（学生可用超长异常行构造 ReDoS）。
+    """
+    tpl = "".join(_strip_inline_comment(template_line).split())
+    stu = "".join(_strip_inline_comment(student_line).split())
+    if not tpl or not stu or len(tpl) > 2048 or len(stu) > 2048:
+        return False
+    occ = _marker_occurrences(tpl)
+    if not occ:
+        return tpl == stu
+    literals: list[str] = []
+    pos = 0
+    for start, end, _no in occ:
+        literals.append(tpl[pos:start])
+        pos = end
+    literals.append(tpl[pos:])
+    return _linear_marker_match(literals, stu) is not None
+
+
+def _filtered_code_lines(lines: list[str]) -> list[tuple[int, str]]:
+    """过滤空行与纯注释行，返回 [(原始行号, 行文本)]，用于容错对齐。"""
+    out: list[tuple[int, str]] = []
+    for idx, line in enumerate(lines or []):
+        text = str(line)
+        st = text.strip()
+        if not st or st.startswith("#"):
+            continue
+        out.append((idx, text))
+    return out
+
+
+def _align_student_blank(template_line: str, template_lineno: int, student_lines: list[str],
+                         tpl_filtered: list[tuple[int, str]],
+                         stu_filtered: list[tuple[int, str]]) -> int | None:
+    """把模板中某空所在行对齐到学生文件行号。
+
+    学生增删空行/注释行/额外代码行会导致行号错位：先在相邻 ±64 行内统计
+    “行结构匹配”的整体偏移票数，用多数行共同偏移对齐；这样顶部加辅助代码仍
+    能对齐，而学生删掉某一行时该空不会被远处相似行误匹配（保持未作答）。
+    """
+    if not stu_filtered:
+        return None
+    tpos = next((pos for pos, (orig, _line) in enumerate(tpl_filtered)
+                 if orig == template_lineno), None)
+    if tpos is None:
+        return None
+    n_t, n_s = len(tpl_filtered), len(stu_filtered)
+    window = 64
+    votes: dict[int, int] = defaultdict(int)
+    start_i = max(0, tpos - 100)
+    end_i = min(n_t, tpos + 101)
+    for i in range(start_i, end_i):
+        tline = tpl_filtered[i][1]
+        lo = max(0, i - window)
+        hi = min(n_s, i + window + 1)
+        for j in range(lo, hi):
+            if _skeleton_match(tline, stu_filtered[j][1]):
+                votes[j - i] += 1
+    if votes:
+        best_off = max(votes.items(), key=lambda kv: (kv[1], -abs(kv[0]), -kv[0]))[0]
+        j = tpos + best_off
+        if 0 <= j < n_s and _skeleton_match(template_line, stu_filtered[j][1]):
+            return stu_filtered[j][0]
+    if 0 <= tpos < n_s and _skeleton_match(template_line, stu_filtered[tpos][1]):
+        return stu_filtered[tpos][0]
+    # 行数未变（仅同行内改写法，例如引号风格变化）→ 保持按位对齐的旧行为
+    if n_t == n_s and 0 <= tpos < n_s:
+        return stu_filtered[tpos][0]
     return None
 
 
@@ -312,6 +462,8 @@ def grade_fill_blank_assignment(assignment: dict, submission: dict) -> dict:
     if stu_file is None:
         return {"ok": False, "error": f"未找到与模板同名的学生提交文件（期望文件名：{template_name}）"}
     student_lines = str(stu_file.get("content", "")).splitlines()
+    tpl_filtered = _filtered_code_lines(template_lines)
+    stu_filtered = _filtered_code_lines(student_lines)
 
     total = 0.0
     rubric: dict = {}
@@ -357,13 +509,16 @@ def grade_fill_blank_assignment(assignment: dict, submission: dict) -> dict:
                     accepted.append(v)
         accepted_norm = [_normalize_spaces(a) for a in accepted]
 
-        # 定位该空所在行
+        # 定位该空所在行：容错对齐（学生增删空行/注释行/额外代码行不整题错位）
         lineno = marker_to_line.get(blank_no)
         student_answer = None
-        if lineno is not None:
-            if lineno < len(student_lines) and lineno < len(template_lines):
+        if lineno is not None and lineno < len(template_lines):
+            aligned_lineno = _align_student_blank(
+                template_lines[lineno], lineno, student_lines, tpl_filtered, stu_filtered
+            )
+            if aligned_lineno is not None and aligned_lineno < len(student_lines):
                 student_answer = _extract_answer_from_line(
-                    student_lines[lineno], template_lines[lineno], blank_no
+                    student_lines[aligned_lineno], template_lines[lineno], blank_no
                 )
             # 行越界/提取失败 → 该空视为未作答（0 分，不崩溃）
 

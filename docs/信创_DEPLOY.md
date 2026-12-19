@@ -18,6 +18,46 @@ Windows 版请看 [WINDOWS_DEPLOY.md](WINDOWS_DEPLOY.md)（HTTPS、Redis、Docke
 
 ---
 
+## 零、安装包方式（推荐，V6.4.1 起）
+
+比下面的手工步骤省事得多：使用官方 Linux 安装包（通用离线包 tar.gz，或 .deb/.rpm
+原生包），一条命令自动完成后文第二、三、四章的全部工作（装依赖、生成密钥、注册
+systemd 服务；可选 nginx、防火墙、MongoDB）。
+
+**做什么**：按你的架构（`uname -m` 查：x86_64 / aarch64）选对应安装包：
+
+```bash
+tar -xzf ai-teaching-platform-6.4.1-x86_64.tar.gz     # 按架构选 x86_64 / aarch64
+cd ai-teaching-platform-6.4.1-*
+sudo ./install.sh --with-nginx --with-mongodb          # 可选参数；直接 sudo ./install.sh 也行
+```
+
+**正常现象**：最后显示「安装完成」，浏览器打开 `http://服务器IP/` 看到登录页；
+管理员账号密码在 `/opt/ai-teaching-platform/deploy/admin_credentials.txt`。
+
+**安装器会自动做的事**：识别麒麟/UOS/openEuler → 找 Python 3.11+（找不到时联网安装）
+→ 建 venv 并装依赖（**优先用包内自带 wheels 离线安装**，无需 pip 源）→ 生成密钥 →
+创建 `aitp` 运行用户 → 注册并启动 systemd 服务 → 健康检查。MongoDB 缺失时只告警并
+给出指引（加 `--with-mongodb` 会尝试联网从官方源自动装）。
+
+**常用命令**：
+
+| 干什么 | 命令 |
+|---|---|
+| 看状态 | `sudo ./install.sh --status` |
+| 升级 | 备份后重新运行安装器（保留 `deploy/.env` 与 `data/`） |
+| 卸载 | `sudo ./install.sh --uninstall --yes`（保留 `data/` 与备份，同 Windows 版） |
+| 服务管理 | `sudo systemctl restart ai-teaching-backend`；日志 `sudo journalctl -u ai-teaching-backend -f` |
+| 忘记密码 | `cd /opt/ai-teaching-platform/backend && sudo -u aitp ../venv/bin/python reset_admin_password.py` |
+
+**nginx 说明**：安装器用 `docs/AI-Teaching-Platform-nossl-linux.conf` 模板生成配置
+（**路径已预填，无需手工替换**）；HTTPS 换用 `-ssl-linux.conf` 模板并放证书到
+`/etc/ai-teaching-platform/certs/`（文件名 fullchain.pem / privkey.pem）。
+
+> 下面各章的手工步骤保留为**装包失败时的兜底路径**（先读第零章的安装包方式即可）。
+
+---
+
 ## 第一章：准备环境（约 5 分钟）
 
 ### 1.1 安装系统依赖
@@ -133,6 +173,10 @@ Nginx 的作用：让用户不用输 `:8000`，直接访问 `http://服务器IP/
 > **nginx 版本要求 ≥ 1.25.1**（SSL 模板使用 `http2 on;` 指令）。先执行 `nginx -v` 确认；
 > 旧版（1.16/1.20/1.23）请把模板里的 `listen 443 ssl;`+`http2 on;` 改为
 > `listen 443 ssl http2;`，否则 `nginx -t` 报 `unknown directive "http2"`。
+> V6.4.1 起提供 **Linux 专用模板** `AI-Teaching-Platform-nossl-linux.conf` /
+> `AI-Teaching-Platform-ssl-linux.conf`（路径已预填 `/opt/ai-teaching-platform/`，
+> 日志已写 `/var/log/nginx/`），手工部署可直接复制使用，省去下表的路径替换；
+> 安装包方式（第零章）会自动选用它们。
 
 **做什么**：内网（HTTP）用 `docs/AI-Teaching-Platform-nossl.conf`；公网（HTTPS）用
 `docs/AI-Teaching-Platform-ssl.conf`：
@@ -251,7 +295,7 @@ mongodump --db ai_classroom --out /backup/$(date +%Y%m%d)  # 备份数据库
 
 **升级新版本**：先备份（上面最后一条）→ 覆盖新代码到 `/opt/ai-teaching-platform`
 （**保留 `deploy/` 和 `data/` 目录**；建议先删除旧 `docs/`，新版已移除的文档不会自动消失）
-→ **重装依赖**（V5.3.0 起新增了 websockets 等，V6.2.2 继续依赖）：
+→ **重装依赖**（V5.3.0 起新增了 websockets 等，V6.4.1 继续依赖）：
 `./venv/bin/pip install -r backend/requirements-linux.txt -i https://pypi.tuna.tsinghua.edu.cn/simple`
 → `sudo systemctl restart ai-teaching-backend`。
 

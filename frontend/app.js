@@ -26,7 +26,7 @@ const State = {
 
 const API_BASE = '';
 // 前端版本标识（与后端发布版本对齐，显示于页脚版权行与控制台）
-const APP_VERSION = '6.2.2';
+const APP_VERSION = '6.4.1';
 console.log(`[AI 教学平台] 前端版本 v${APP_VERSION}`);
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -373,13 +373,15 @@ async function api(path, opts = {}) {
   if (State.token) headers['Authorization'] = `Bearer ${State.token}`;
   // 审查 P2：统一请求超时（弱网/后端挂起时页面不再无限"加载中"）
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 30000);
+  const _timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 30000;
+  const timer = setTimeout(() => ctrl.abort(), _timeoutMs);
+  const { timeoutMs: _ignoredTimeoutMs, ...fetchOpts } = opts;
   let resp;
   try {
-    // 修复（P1）：内部 30s 超时的 ctrl.signal 不得覆盖调用方传入的 opts.signal——
-    // nbRunCell/nbRunAll/批改面板运行各自传入 20s/20s/15s 自定义超时，
+    // 修复（P1）：内部超时的 ctrl.signal 不得覆盖调用方传入的 opts.signal——
+    // nbRunCell/nbRunAll/批改面板运行各自传入自定义超时，
     // 原实现一律被 ctrl.signal 覆盖导致自定义超时全部失效
-    resp = await fetch(API_BASE + path, { ...opts, headers, signal: opts.signal || ctrl.signal });
+    resp = await fetch(API_BASE + path, { ...fetchOpts, headers, signal: opts.signal || ctrl.signal });
   } catch (e) {
     clearTimeout(timer);
     // 终审修复（P2-6）：调用方自定义超时（nbRunCell/nbRunAll/批改面板经
@@ -456,7 +458,7 @@ function loadJitViewer() {
   if (_jitViewerPromise) return _jitViewerPromise;
   _jitViewerPromise = new Promise((resolve) => {
     const s = document.createElement('script');
-    s.src = '/static/lib/jit-viewer.min.js?v=20261017';
+    s.src = '/static/lib/jit-viewer.min.js?v=20261215e';
     s.onload = () => resolve();
     s.onerror = () => { window.__jitViewerFailed = true; resolve(); };
     document.head.appendChild(s);
@@ -2729,6 +2731,7 @@ function nbRenderCells() {
         <span style="font-size:11px;color:${cell.type==='markdown'?'#b8860b':'#61afef'};font-weight:600;">${cell.type==='markdown'?'📝 Markdown':'🐍 Python'} [${idx+1}]</span>
         <span style="flex:1;"></span>
         ${cell.type==='code' ? `<button class="btn btn-sm nb-stdin-btn" data-stdin-idx="${idx}" title="设置标准输入（支持多行，每行对应一次 input()）" style="font-size:11px;padding:2px 8px;border:1px solid #4a505a;border-radius:3px;background:#0d1117;color:#c9d1d9;cursor:pointer;">⌨ ${nbStdinSummary(cell.stdin)}</button>` : ''}
+        ${cell.type==='code' ? `<button class="btn btn-sm nb-flow-btn" data-flow-idx="${idx}" title="运行并弹出流程图（回放真实执行步骤）" style="font-size:11px;padding:2px 8px;border:1px solid #2e86c1;border-radius:3px;background:#1a5276;color:#85c1e9;cursor:pointer;font-weight:600;">🧩 流程图</button>` : ''}
         ${cell.type==='code'?`<button class="btn btn-sm nb-run-btn" data-idx="${idx}" style="font-size:11px;padding:2px 10px;background:#98c379;color:#1e2127;border:none;border-radius:3px;cursor:pointer;font-weight:600;">▶ 运行</button>`:''}
         <button class="btn btn-sm nb-del-btn" data-idx="${idx}" style="font-size:11px;padding:2px 8px;background:transparent;color:#7f848e;border:1px solid #4a505a;border-radius:3px;cursor:pointer;">✕</button>
       </div>
@@ -2781,6 +2784,7 @@ function nbRenderCells() {
     };
   });
   root.querySelectorAll('.nb-run-btn').forEach(btn => btn.onclick = () => nbRunCell(parseInt(btn.dataset.idx)));
+  root.querySelectorAll('.nb-flow-btn').forEach(btn => btn.onclick = () => nbRunCell(parseInt(btn.dataset.flowIdx), true));
   root.querySelectorAll('.nb-del-btn').forEach(btn => btn.onclick = () => {
     const i = parseInt(btn.dataset.idx);
     const deletedCellId = nb.cells[i]?.id;
@@ -2835,13 +2839,14 @@ function nbRenderCells() {
   };
 }
 
-async function nbRunCell(idx) {
+async function nbRunCell(idx, withFlow = false) {
   const nb = State._notebook;
   const cell = nb.cells[idx];
   // V5.0（P1-2）：先判空/类型再赋值——原实现先 `cell.figure = null` 后判空，
   // idx 越界（协作远端删格/清空后遗留的运行按钮）时抛 TypeError，且 markdown
   // 单元格也会被执行置空 figure。
   if (!cell || cell.type !== 'code') return;
+  if (cell._running) return toast('该代码块正在运行，请稍候…', 'warn');
   cell.figure = null; // Clear stale figure from previous run
   // 从 CodeMirror 或降级 textarea 同步最新代码
   if (window.CodeMirrorNB) {
@@ -2850,10 +2855,20 @@ async function nbRunCell(idx) {
     const fb = document.querySelector(`.nb-source-fallback[data-idx="${idx}"]`);
     if (fb) cell.source = fb.value;
   }
-  if (!cell.source.trim()) return;
+  if (!cell.source.trim()) return toast('代码不能为空', 'warn');
   // 更新 UI 为运行中
   const root = $('#nb-cells');
   const cellEl = root.querySelectorAll('.nb-cell')[idx];
+  cell._running = true;
+  const nbFlowBtn = root.querySelector(`.nb-flow-btn[data-flow-idx="${idx}"]`);
+  const nbRunBtn = root.querySelector(`.nb-run-btn[data-idx="${idx}"]`);
+  if (nbFlowBtn) nbFlowBtn.disabled = true;
+  if (nbRunBtn) nbRunBtn.disabled = true;
+  const restoreNbButtons = () => {
+    cell._running = false;
+    if (nbFlowBtn && nbFlowBtn.isConnected) nbFlowBtn.disabled = false;
+    if (nbRunBtn && nbRunBtn.isConnected) nbRunBtn.disabled = false;
+  };
   let targetPre = cellEl?.querySelector('.nb-output');
   if (!targetPre) {
     targetPre = document.createElement('pre');
@@ -2905,7 +2920,9 @@ async function nbRunCell(idx) {
     timeoutMs = ((startRes && startRes.timeout_seconds) || 20) * 1000 + 5000;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    const r = await api('/student/notebook/run', { method: 'POST', body: JSON.stringify({ session_id: nb.sessionId, code: cell.source, stdin: cell.stdin || '' }), signal: ctrl.signal });
+    const nbPayload = { session_id: nb.sessionId, code: cell.source, stdin: cell.stdin || '' };
+    if (withFlow) nbPayload.flowchart = true;
+    const r = await api('/student/notebook/run', { method: 'POST', body: JSON.stringify(nbPayload), signal: ctrl.signal });
     clearTimeout(timer);
     // Verify cell still exists after async operations
     const currentCell = nb.cells.find(c => c.id === cell.id);
@@ -2915,6 +2932,34 @@ async function nbRunCell(idx) {
     currentCell.output = (out || '（无输出）') + `\n\n[耗时 ${elapsed}s]`;
     if (r.figure) currentCell.figure = r.figure;
     updateCellOutput(currentCell, currentCell.output, currentCell.figure);
+    if (withFlow && r.flowchart) {
+      if (r.flowchart.ok) {
+        openFlowchartModalData({
+          code: currentCell.source,
+          flowchart: r.flowchart,
+          trace: r.trace || [],
+          trace_truncated: !!r.trace_truncated,
+          stdout: r.stdout || '',
+          stderr: r.stderr || '',
+          returncode: r.returncode
+        }, `Notebook · 第 ${idx + 1} 个代码块`);
+      } else {
+        const blocked = _aiFlowBlockReason(currentCell.source, r.flowchart.error || '', r.stderr || '');
+        if (blocked) {
+          toast(blocked, 'warn');
+        } else {
+          toast('自动流程图未生成，正在尝试 AI 辅助绘制…', 'info');
+          aiAssistFlowchart({
+            code: currentCell.source,
+            error: r.flowchart.error || '',
+            title: `Notebook · 第 ${idx + 1} 个代码块`,
+            stdout: r.stdout || '',
+            stderr: r.stderr || '',
+            returncode: r.returncode
+          });
+        }
+      }
+    }
   } catch (e) {
     const currentCell = nb.cells.find(c => c.id === cell.id);
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -2924,10 +2969,23 @@ async function nbRunCell(idx) {
       if (currentCell) currentCell.output = `⚠ ${e.message || '执行失败'}\n[耗时 ${elapsed}s]`;
     }
     if (currentCell) updateCellOutput(currentCell, currentCell.output, null);
+  } finally {
+    restoreNbButtons();
   }
 }
 
+let _nbAllRunning = false;
 async function nbRunAll() {
+  if (_nbAllRunning) return toast('正在运行全部单元格，请稍候…', 'warn');
+  _nbAllRunning = true;
+  try {
+    return await _nbRunAllImpl();
+  } finally {
+    _nbAllRunning = false;
+  }
+}
+
+async function _nbRunAllImpl() {
   const nb = State._notebook;
   // 从 CodeMirror 或降级 textarea 同步所有代码
   for (let i = 0; i < nb.cells.length; i++) {
@@ -2983,7 +3041,7 @@ function renderVideoPane() {
   const vfmt = model.api_format || 'openai';
   const isLegacyVideo = ['openai', 'agnes_video', ''].includes(vfmt);
   const vNames = { agnes_video_25: 'Agnes Video 2.5', openai_video: 'OpenAI Sora 2', kling: '可灵 Kling', seedance: '火山方舟 Seedance', wan_video: '通义万相 Wan', minimax_video: 'MiniMax 海螺 Hailuo', minimax_video_v2: 'MiniMax H3（视频 V2）', veo: 'Google Veo' };
-  const durOpts = { agnes_video_25: [4, 5, 6, 8, 10, 12], minimax_video_v2: [4, 5, 6, 8, 10, 15], openai_video: [4, 8, 12], kling: [5, 10], seedance: [5, 10], wan_video: [5, 10], minimax_video: [6, 10], veo: [8] }[vfmt] || [5];
+  const durOpts = { agnes_video_25: [4, 5, 6, 8, 10, 12], minimax_video_v2: [4, 5, 6, 8, 10, 15], openai_video: [4, 8, 12], kling: [5, 10], seedance: [5, 10], wan_video: [5, 10], minimax_video: [6, 10], veo: [4, 6, 8] }[vfmt] || [5];
   const paramsHtml = isLegacyVideo ? `
       <div style="display:flex; gap:12px;">
         <div class="form-group" style="flex:1;"><label>分辨率</label><select id="vid-resolution">
@@ -3238,7 +3296,7 @@ function renderImagePane() {
   const isEditModel = /edit/i.test(model.model_id || '');
   const fmt = model.api_format || 'openai';
   const extraAspects = isAgnes || ['seedream', 'qwen_image', 'gemini_image', 'chat_image'].includes(fmt);
-  const fmtHint = { seedream: '火山方舟 Seedream', qwen_image: '通义万相 / Qwen-Image（服务端排队生成，约 10~60 秒）', gemini_image: 'Gemini 原生（Nano Banana）', chat_image: '对话式出图（Nano Banana 等）', grok_image: 'xAI Grok Image（尺寸由模型决定，忽略所选尺寸）' }[fmt] || '';
+  const fmtHint = { seedream: '火山方舟 Seedream', qwen_image: '通义万相 / Qwen-Image（服务端排队生成，约 10~60 秒）', gemini_image: 'Gemini 原生（Nano Banana 2 / Nano Banana Pro）', chat_image: '对话式出图（Nano Banana 等）', grok_image: 'xAI Grok Image（尺寸由模型决定，忽略所选尺寸）' }[fmt] || '';
   // V5.1：常用尺寸按比例分组；各协议由后端归一化（DALL·E 3 / gpt-image 按比例映射
   // 到官方支持尺寸，Seedream 按最大边归 1K/2K/4K，通义万相按比例取官方档位，Gemini 取比例）
   const sizeGroups = extraAspects ? [
@@ -4104,6 +4162,7 @@ async function renderAdmin() {
           <div class="nav-item" data-tab="conversations">💬 对话记录</div>
           <div class="nav-item" data-tab="assignments">📋 作业管理</div>
           <div class="nav-item" data-tab="assignment-stats">📊 作业统计</div>
+          <div class="nav-item" data-tab="python-stats">🧪 题库学情</div>
           <div class="nav-item" data-tab="workspace">☁️ 网盘管理</div>
           <div class="nav-item" data-tab="collab">🤝 协作管理</div>
           <div class="nav-item" data-tab="config">⚙️ 系统配置</div>
@@ -4144,6 +4203,7 @@ async function loadAdminTab(tab) {
     if (tab === 'conversations') return tabConversations(c);
     if (tab === 'assignments') return tabAssignments(c);
     if (tab === 'assignment-stats') return tabAssignmentStats(c);
+    if (tab === 'python-stats') return tabPythonStats(c);
     if (tab === 'workspace') return tabWorkspace(c);
     if (tab === 'collab') return tabCollab(c);
     if (tab === 'config') return tabConfig(c);
@@ -4978,7 +5038,7 @@ function modelForm(m) {
                 ['agnes_image', '图像 · Agnes Image（2.0 / 2.1 / 2.5）'],
                 ['seedream', '图像 · 火山方舟 Seedream（豆包）'],
                 ['qwen_image', '图像 · 阿里百炼 通义万相 / Qwen-Image（DashScope）'],
-                ['gemini_image', '图像 · Google Gemini 原生（Nano Banana）'],
+                ['gemini_image', '图像 · Google Gemini 原生（Nano Banana 2 / Pro）'],
                 ['chat_image', '图像 · 经 /chat/completions 出图（OpenRouter/聚合平台的 Nano Banana 等）'],
                 ['grok_image', '图像 · xAI Grok Image'],
                 ['agnes_video', '视频 · Agnes Video（旧版 /v1/videos）'],
@@ -4989,7 +5049,7 @@ function modelForm(m) {
                 ['wan_video', '视频 · 阿里百炼 通义万相 Wan'],
                 ['minimax_video', '视频 · MiniMax 海螺 Hailuo（旧版 /v1）'],
                 ['minimax_video_v2', '视频 · MiniMax H3（V2 /v2/video_generation）'],
-                ['veo', '视频 · Google Veo'],
+                ['veo', '视频 · Google Veo（原生 predictLongRunning）'],
               ].map(([v, l]) => `<option value="${v}" ${(m.api_format || 'openai') === v ? 'selected' : ''}>${l}</option>`).join('')}
             </select>
           </div>
@@ -5155,6 +5215,8 @@ function modelForm(m) {
     volc_tts: '火山引擎语音合成：API Key 填 JSON，如 {"app_id":"...","access_token":"..."}；音色如 BV700_streaming。',
     iflytek_asr: '讯飞一句话识别：API Key 填 JSON，如 {"app_id":"...","api_key":"...","api_secret":"..."}；仅支持 16kHz 单声道 WAV/PCM。',
     iflytek_tts: '讯飞在线合成：API Key 填 JSON，如 {"app_id":"...","api_key":"...","api_secret":"..."}；音色如 xiaoyan。',
+    gemini_image: 'Gemini 原生图像（Nano Banana 2 / Pro）：API Key 填 Gemini API Key；Base URL 填 https://generativelanguage.googleapis.com/v1beta（或根地址，平台自动补 /v1beta/models/...:generateContent）；模型 ID 如 gemini-3.1-flash-image、gemini-3-pro-image。',
+    veo: 'Google Veo：API Key 填 Gemini API Key；Base URL 填 https://generativelanguage.googleapis.com（或 /v1beta）；模型 ID 以官方最新视频模型列表为准（如 veo-3.1-generate-preview；Google 已提示 preview 型号将迁移）；仅支持 16:9/9:16，时长 4/6/8 秒（1080p 需 8 秒）。',
   };
   const _syncFormatUi = () => {
     const f = document.getElementById('m-af')?.value || 'openai';
@@ -5179,9 +5241,17 @@ function modelForm(m) {
       document.querySelectorAll('#modal-root .type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === _fmtType));
     }
     const hint = document.getElementById('m-cred-hint');
-    if (hint) hint.textContent = _credHints[f] || '';
+    if (hint) {
+      let hintText = _credHints[f] || '';
+      const mid = (document.getElementById('m-mid')?.value || '').toLowerCase();
+      if (f === 'openai' && mid.includes('gemini')) {
+        hintText = 'Google Gemini 对话/编程模型：协议选「OpenAI 兼容格式」；Base URL 填 https://generativelanguage.googleapis.com/v1beta/openai（或只填 https://generativelanguage.googleapis.com/v1beta / 根地址，平台自动补 /openai/chat/completions）；模型 ID 如 gemini-3.5-flash、gemini-3.1-pro-preview、gemini-3-flash-preview。OpenAI 兼容层不支持 /v1/responses，请不要选 Responses 协议。';
+      }
+      hint.textContent = hintText;
+    }
   };
   document.getElementById('m-af')?.addEventListener('change', _syncFormatUi);
+  document.getElementById('m-mid')?.addEventListener('input', _syncFormatUi);
   _syncFormatUi();
 }
 
@@ -5591,6 +5661,8 @@ async function tabConfig(c) {
               <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">MiniMax（Anthropic 兼容）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.minimax.cn/anthropic</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/anthropic/v1/messages</td></tr>
               <tr><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;">Agnes AI（国内站）</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:10px;">https://api.agnes-ai.cn/v1</td><td style="padding:4px 8px;border-bottom:1px solid #f3f4f6;font-size:10px;">/v1/chat/completions（国际站 https://apihub.agnes-ai.com/v1）</td></tr>
               <tr><td style="padding:4px 8px;">Agnes AI（Anthropic 兼容）</td><td style="padding:4px 8px;font-family:monospace;font-size:10px;">https://api.agnes-ai.cn/v1</td><td style="padding:4px 8px;font-size:10px;">/v1/messages（同一 Base URL，协议选 Anthropic）</td></tr>
+              <tr><td style="padding:4px 8px;border-top:1px solid #e5e7eb;">Google Gemini（OpenAI 兼容）</td><td style="padding:4px 8px;border-top:1px solid #e5e7eb;font-family:monospace;font-size:10px;">https://generativelanguage.googleapis.com/v1beta/openai</td><td style="padding:4px 8px;border-top:1px solid #e5e7eb;font-size:10px;">/chat/completions（只填根地址或 /v1beta 也会自动补全；模型如 gemini-3.5-flash / gemini-3.1-pro-preview）</td></tr>
+              <tr><td style="padding:4px 8px;">Google Gemini（原生图像/视频）</td><td style="padding:4px 8px;font-family:monospace;font-size:10px;">https://generativelanguage.googleapis.com/v1beta</td><td style="padding:4px 8px;font-size:10px;">图像选 gemini_image：/v1beta/models/{模型}:generateContent；视频选 veo：:predictLongRunning（如 gemini-3.1-flash-image / gemini-3-pro-image / veo-3.1-generate-preview）</td></tr>
             </tbody>
           </table>
           <p style="margin-top:8px;color:#9ca3af;">💡 提示：只需填写到版本号路径（如 /v1、/v4），系统会自动拼接 /chat/completions 或 /messages 端点。若使用 Anthropic 兼容协议，请在模型管理中将对应模型的 API 格式设为 "anthropic"。</p>
@@ -7017,71 +7089,216 @@ async function renderFileManager(c) {
 // ============= 学生 Python 练习题库 =============
 let _pbQuestions = [];
 let _pbCurrent = null;
+let _pbLastFlow = null;
+let _pbDashboard = null;
+let _pbView = 'list';
+let _pbFilters = { diff: '', kp: '', status: '' };
+let _pbRunSeq = 0;
+let _pbDashSeq = 0;
+let _pbDashErr = '';
+let _pbDrafts = {};
+
+function _pbSaveDraft() {
+  if (!_pbCurrent || !$('#pb-code')) return;
+  _pbDrafts[_pbCurrent] = {
+    code: $('#pb-code').value,
+    stdin: $('#pb-stdin')?.value || '',
+    check: $('#pb-check-result')?.innerHTML || '',
+    out: $('#pb-out')?.textContent || '',
+  };
+}
+
+function _pbDiffBadge(it) {
+  const color = (it && it.difficulty_color) || '#16a34a';
+  const stars = (it && it.difficulty_stars) || '★☆☆';
+  const label = (it && it.difficulty_label) || '基础';
+  return `<span style="font-size:11px;color:${escapeHtml(color)};font-weight:600;white-space:nowrap;">${escapeHtml(stars)} ${escapeHtml(label)}</span>`;
+}
+
+function _pbProgress(qid) {
+  return (_pbDashboard && _pbDashboard.progress && _pbDashboard.progress[qid]) || null;
+}
+
+function _pbStatusBadge(p) {
+  if (!p) return '<span style="font-size:10px;color:#9ca3af;background:#f3f4f6;border-radius:999px;padding:1px 7px;white-space:nowrap;">未练习</span>';
+  if (p.mastered || p.status === 'mastered') return `<span style="font-size:10px;color:#15803d;background:#dcfce7;border-radius:999px;padding:1px 7px;white-space:nowrap;" title="${p.passed_after_view ? '查看过参考答案后通过自测' : '已通过自测掌握'}">✓ 已掌握${p.passed_after_view ? '（看答案后）' : ''}</span>`;
+  if (p.status === 'wrong') return `<span style="font-size:10px;color:#b91c1c;background:#fee2e2;border-radius:999px;padding:1px 7px;white-space:nowrap;">⚠ 错题${p.wrong_count > 1 ? ' ×' + p.wrong_count : ''}</span>`;
+  if (p.status === 'viewed') return '<span style="font-size:10px;color:#b45309;background:#fef3c7;border-radius:999px;padding:1px 7px;white-space:nowrap;">👀 看过答案</span>';
+  return '<span style="font-size:10px;color:#1d4ed8;background:#dbeafe;border-radius:999px;padding:1px 7px;white-space:nowrap;">练习中</span>';
+}
+
+function _pbKpText(it) {
+  return (it.knowledge_names && it.knowledge_names.length ? it.knowledge_names.join('、') : (it.knowledge || ''));
+}
+
+function _pbUpdateTabs() {
+  const lb = $('#pb-tab-list'), bb = $('#pb-tab-board');
+  if (lb) {
+    lb.style.background = _pbView !== 'dashboard' ? '#2563eb' : '#fff';
+    lb.style.color = _pbView !== 'dashboard' ? '#fff' : '#374151';
+    lb.style.borderColor = _pbView !== 'dashboard' ? '#2563eb' : '#d1d5db';
+  }
+  if (bb) {
+    bb.style.background = _pbView === 'dashboard' ? '#2563eb' : '#fff';
+    bb.style.color = _pbView === 'dashboard' ? '#fff' : '#374151';
+    bb.style.borderColor = _pbView === 'dashboard' ? '#2563eb' : '#d1d5db';
+  }
+}
+
+function _pbUpdateMiniSummary() {
+  const el = $('#pb-summary-mini');
+  if (!el || !_pbDashboard) return;
+  const s = _pbDashboard.summary || {};
+  el.innerHTML = `<span>已掌握 <b style="color:#15803d;">${s.mastered || 0}</b>/${s.total_questions || 0}</span>
+    <span style="color:#b91c1c;">错题 ${s.wrong || 0}</span>
+    <span style="color:#475569;">练习 ${s.total_attempts || 0} 次</span>`;
+}
 
 async function renderPythonBank(c) {
   const myGen = _stuTabGen;
+  _pbView = 'list'; _pbCurrent = null; _pbLastFlow = null; _pbDashboard = null;
+  _pbFilters = { diff: '', kp: '', status: '' };
+  _pbRunSeq++; _pbDashSeq++; _pbDashErr = ''; _pbDrafts = {};
   c.innerHTML = `
-    <div style="display:flex;gap:16px;padding:16px;height:100%;box-sizing:border-box;min-height:560px;">
-      <aside style="width:320px;flex:none;display:flex;flex-direction:column;min-height:0;border-right:1px solid #e5e7eb;padding-right:14px;">
-        <h2 style="margin:0 0 4px;">🧪 Python 题库</h2>
-        <div id="pb-meta" style="font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:10px;">加载中…</div>
-        <input id="pb-search" placeholder="🔍 搜索题号 / 文件名 / 知识点" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:8px;" />
+    <div id="pb-layout" style="display:flex;gap:16px;padding:16px;height:100%;box-sizing:border-box;min-height:560px;">
+      <aside id="pb-side" style="width:350px;flex:none;display:flex;flex-direction:column;min-height:0;border-right:1px solid #e5e7eb;padding-right:14px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          <h2 style="margin:0;font-size:20px;">🧪 Python 题库</h2>
+          <span style="flex:1"></span>
+          <button class="btn btn-sm" id="pb-tab-list" type="button">📚 题目</button>
+          <button class="btn btn-sm" id="pb-tab-board" type="button">📊 学习看板</button>
+        </div>
+        <div id="pb-meta" style="font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:6px;">加载中…</div>
+        <div id="pb-summary-mini" style="display:flex;gap:10px;flex-wrap:wrap;font-size:11px;margin-bottom:8px;padding:6px 8px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;color:#64748b;"></div>
+        <input id="pb-search" placeholder="🔍 搜索题号 / 文件名 / 知识点" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:6px;" />
+        <div style="display:flex;gap:6px;margin-bottom:6px;">
+          <select id="pb-diff" style="flex:1;padding:6px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;">
+            <option value="">全部难度</option>
+            <option value="1">★☆☆ 基础</option>
+            <option value="2">★★☆ 进阶</option>
+            <option value="3">★★★ 挑战</option>
+          </select>
+          <select id="pb-kp" style="flex:1.4;padding:6px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;">
+            <option value="">全部知识点</option>
+          </select>
+        </div>
+        <div id="pb-filter-count" style="font-size:11px;color:#9ca3af;margin-bottom:4px;"></div>
         <div id="pb-list" style="flex:1;min-height:0;overflow:auto;"></div>
       </aside>
       <section id="pb-detail" style="flex:1;min-width:0;overflow:auto;">
-        <div style="text-align:center;color:#9ca3af;padding:60px 20px;">← 从左侧选择一道题开始练习</div>
+        <div style="text-align:center;color:#9ca3af;padding:60px 20px;">← 从左侧选择一道题开始练习，或点「学习看板」查看知识图谱、错题本与练习记录</div>
       </section>
     </div>`;
+  $('#pb-tab-list').onclick = () => {
+    _pbView = _pbCurrent ? 'question' : 'list';
+    _pbUpdateTabs();
+    renderPbRight();
+    renderPbList();
+  };
+  $('#pb-tab-board').onclick = () => {
+    _pbView = 'dashboard';
+    _pbUpdateTabs();
+    renderPbRight();
+  };
+  _pbUpdateTabs();
   try {
-    const data = await api('/student/python-bank');
+    const [data, dash] = await Promise.all([
+      api('/student/python-bank'),
+      api('/student/python-bank/dashboard').catch(() => null),
+    ]);
     if (_stuTabGen !== myGen) return;
     _pbQuestions = data.items || [];
+    _pbDashboard = dash || null;
     const meta = data.meta || {};
     $('#pb-meta').innerHTML = `共 <b>${data.count || 0}</b> 题 · 点击题目练习<br>${escapeHtml(meta.source || '')}`;
+    const kpSel = $('#pb-kp');
+    if (kpSel && _pbDashboard && _pbDashboard.knowledge_nodes) {
+      kpSel.innerHTML = '<option value="">全部知识点</option>' + _pbDashboard.knowledge_nodes.map(n =>
+        `<option value="${escapeHtml(n.id)}">${escapeHtml(n.name)}</option>`).join('');
+    }
+    _pbUpdateMiniSummary();
     renderPbList();
-    $('#pb-search').oninput = () => { clearTimeout($('#pb-search')._t); $('#pb-search')._t = setTimeout(renderPbList, 150); };
   } catch (e) {
-    $('#pb-meta').textContent = '题库加载失败：' + (e.message || e);
+    const m = $('#pb-meta'); if (m) m.textContent = '题库加载失败：' + (e.message || e);
   }
+  $('#pb-search').oninput = () => { clearTimeout($('#pb-search')._t); $('#pb-search')._t = setTimeout(renderPbList, 150); };
+  $('#pb-diff').onchange = (e) => { _pbFilters.diff = e.target.value; renderPbList(); };
+  $('#pb-kp').onchange = (e) => { _pbFilters.kp = e.target.value; renderPbList(); };
 }
 
 function renderPbList() {
   const root = $('#pb-list');
   if (!root) return;
   const q = ($('#pb-search')?.value || '').trim().toLowerCase();
-  const list = _pbQuestions.filter(it => !q
-    || String(it.folder).includes(q)
-    || (it.title || '').toLowerCase().includes(q)
-    || (it.knowledge || '').toLowerCase().includes(q));
+  const kp = _pbFilters.kp;
+  const list = _pbQuestions.filter(it => {
+    if (q) {
+      const hay = [it.folder, it.file_name, it.title, it.knowledge, it.id].concat(it.knowledge_names || [], it.knowledge_points || []).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (_pbFilters.diff && String(it.difficulty || 1) !== String(_pbFilters.diff)) return false;
+    if (kp && !(it.knowledge_points || []).includes(kp) && !(it.knowledge_names || []).includes(kp)) return false;
+    return true;
+  });
+  const fc = $('#pb-filter-count');
+  if (fc) fc.textContent = `当前显示 ${list.length} / ${_pbQuestions.length} 题`;
   if (!list.length) {
     root.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:16px;">没有匹配的题目</div>';
     return;
   }
-  root.innerHTML = list.map(it => `
-    <div data-pb-id="${escapeHtml(it.id)}" class="pb-item" style="padding:9px 10px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;cursor:pointer;transition:background .15s;">
-      <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title || it.id)}</div>
-      <div style="font-size:11px;color:#9ca3af;margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;">
+  root.innerHTML = list.map(it => {
+    const p = _pbProgress(it.id);
+    return `
+    <div data-pb-id="${escapeHtml(it.id)}" class="pb-item" role="button" tabindex="0" style="padding:9px 10px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;cursor:pointer;transition:background .15s;">
+      <div style="display:flex;align-items:flex-start;gap:6px;">
+        <div style="flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title || it.id)}</div>
+        ${_pbStatusBadge(p)}
+      </div>
+      <div style="font-size:11px;color:#64748b;margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        ${_pbDiffBadge(it)}
         <span>${it.blank_count || 0} 空</span>
         ${it.has_images ? '<span>🖼 含图</span>' : ''}
-        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.knowledge || '')}</span>
+        ${it.has_tables ? '<span>表</span>' : ''}
       </div>
-    </div>`).join('');
+      <div style="font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(_pbKpText(it))}</div>
+    </div>`;
+  }).join('');
   root.querySelectorAll('[data-pb-id]').forEach(el => {
     el.onmouseenter = () => { if (el.dataset.pbId !== _pbCurrent) el.style.background = '#f9fafb'; };
     el.onmouseleave = () => { if (el.dataset.pbId !== _pbCurrent) el.style.background = ''; };
     el.onclick = () => openPythonQuestion(el.dataset.pbId);
+    el.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPythonQuestion(el.dataset.pbId); }
+    };
   });
-  // 高亮当前题目
   if (_pbCurrent) {
     const cur = root.querySelector(`[data-pb-id="${_pbCurrent}"]`);
     if (cur) { cur.style.background = '#eff6ff'; cur.style.borderColor = '#93c5fd'; }
   }
 }
 
+function renderPbRight() {
+  if (_pbView === 'dashboard') { _pbSaveDraft(); renderPbDashboard(); return; }
+  if (_pbView === 'question' && _pbCurrent) { openPythonQuestion(_pbCurrent); return; }
+  const box = $('#pb-detail');
+  if (box) box.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:60px 20px;">← 从左侧选择一道题开始练习，或点「学习看板」查看知识图谱、错题本与练习记录</div>';
+}
+
+function _pbQuestionProgressChip(qid) {
+  const p = _pbProgress(qid);
+  if (!p) return '<span style="font-size:11px;color:#6b7280;background:#f3f4f6;border-radius:999px;padding:2px 9px;">尚未练习</span>';
+  return _pbStatusBadge(p) + `<span style="font-size:11px;color:#6b7280;margin-left:6px;">最近：${escapeHtml(fmtTime(p.last_attempt_at))} · 练习 ${p.run_count + p.check_count + p.view_answer_count} 次</span>`;
+}
+
 async function openPythonQuestion(qid) {
   const box = $('#pb-detail');
   if (!box) return;
+  _pbSaveDraft();
+  _pbView = 'question';
   _pbCurrent = qid;
+  _pbLastFlow = null;
+  _pbRunSeq++;
+  _pbUpdateTabs();
   renderPbList();
   box.innerHTML = '<div style="padding:30px;text-align:center;color:#6b7280;">题目加载中…</div>';
   try {
@@ -7089,13 +7306,35 @@ async function openPythonQuestion(qid) {
     if (_pbCurrent !== qid || !$('#pb-detail')) return;
     const imgs = (d.images || []).map((u, i) =>
       `<img src="${escapeHtml(u)}" alt="题目插图 ${i + 1}" style="max-width:100%;max-height:260px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;margin:6px 8px 0 0;" />`).join('');
+    const kpChips = (d.knowledge_names || []).map(n =>
+      `<span style="font-size:11px;background:#eef2ff;color:#4338ca;border-radius:999px;padding:2px 9px;">${escapeHtml(n)}</span>`).join('');
+    let prereqNames = [];
+    let unmasteredPrereqs = [];
+    if (_pbDashboard && _pbDashboard.graph && _pbDashboard.graph.nodes && (d.knowledge_points || []).length) {
+      const byId = {}; (_pbDashboard.graph.nodes || []).forEach(n => byId[n.id] = n);
+      const nodeStatus = {}; (_pbDashboard.knowledge_nodes || []).forEach(n => nodeStatus[n.id] = n.status);
+      const seen = new Set();
+      (d.knowledge_points || []).forEach(k => ((byId[k] || {}).prerequisites || []).forEach(p => {
+        if (byId[p] && !seen.has(p)) {
+          seen.add(p); prereqNames.push(byId[p].name);
+          if (nodeStatus[p] && nodeStatus[p] !== 'mastered') unmasteredPrereqs.push(byId[p].name);
+        }
+      }));
+    }
     box.innerHTML = `
       <div style="max-width:920px;">
         <div style="display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;">
           <h2 style="margin:0;font-size:20px;">${escapeHtml(d.title || d.id)}</h2>
           <span style="font-size:11px;background:#eef2ff;color:#4338ca;border-radius:999px;padding:2px 9px;align-self:center;">${d.blank_count || 0} 空</span>
+          ${_pbDiffBadge(d)}
         </div>
-        <div style="font-size:12px;color:#6b7280;margin-top:4px;">知识点：${escapeHtml(d.knowledge || '未标注')}　模板文件：<code>${escapeHtml(d.file_name || '')}</code></div>
+        <div id="pb-progress-chip" style="font-size:12px;margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${_pbQuestionProgressChip(qid)}</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span>知识点：</span>${kpChips || `<span>${escapeHtml(d.knowledge || '未标注')}</span>`}
+          ${prereqNames.length ? `<span style="color:#64748b;">先修：${escapeHtml(prereqNames.join('、'))}</span>` : ''}
+          ${unmasteredPrereqs.length ? `<span style="color:#b45309;">建议先复习：${escapeHtml(unmasteredPrereqs.join('、'))}</span>` : ''}
+          <span>模板文件：<code>${escapeHtml(d.file_name || '')}</code></span>
+        </div>
         <div style="margin-top:12px;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;line-height:1.85;font-size:14px;">${renderMarkdown(d.description || '')}</div>
         ${imgs ? `<div style="margin-top:10px;">${imgs}</div>` : ''}
         <div style="margin-top:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -7103,6 +7342,7 @@ async function openPythonQuestion(qid) {
           <span style="flex:1"></span>
           <button class="btn btn-sm btn-secondary" id="pb-reset">↩ 重置模板</button>
           <button class="btn btn-sm btn-secondary" id="pb-answer">👀 查看答案</button>
+          <button class="btn btn-sm btn-secondary" id="pb-flow" style="display:none;" title="重新查看上次运行的流程图">🧩 运行流程图</button>
         </div>
         <textarea id="pb-code" spellcheck="false" style="width:100%;box-sizing:border-box;height:260px;margin-top:8px;padding:12px;border:1px solid #d1d5db;border-radius:8px;font-family:Consolas,monospace;font-size:13px;line-height:1.6;background:#0d1117;color:#d4d4d4;" >${escapeHtml(d.template || '')}</textarea>
         <div style="margin-top:10px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;">
@@ -7110,16 +7350,106 @@ async function openPythonQuestion(qid) {
             <div style="font-size:12px;color:#6b7280;margin-bottom:4px;">程序输入 stdin（可选，一行一次输入）</div>
             <textarea id="pb-stdin" rows="3" spellcheck="false" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:8px;font-family:Consolas,monospace;font-size:12px;"></textarea>
           </div>
-          <button class="btn btn-primary" id="pb-run" style="margin-top:22px;white-space:nowrap;">▶ 运行代码</button>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:22px;">
+            <button class="btn btn-primary" id="pb-run" style="white-space:nowrap;">▶ 运行代码</button>
+            <button class="btn btn-secondary" id="pb-check" style="white-space:nowrap;" title="按标准答案逐空批改并记录到错题本">✅ 提交自测</button>
+          </div>
         </div>
+        <div id="pb-check-result" style="margin-top:10px;"></div>
         <div style="font-size:12px;color:#6b7280;margin:12px 0 4px;">运行结果</div>
         <pre id="pb-out" style="min-height:90px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px;font-size:13px;white-space:pre-wrap;">（尚未运行）</pre>
       </div>`;
-    $('#pb-reset').onclick = () => { const ta = $('#pb-code'); if (ta) ta.value = d.template || ''; };
+    const draft = _pbDrafts[qid];
+    if (draft) {
+      if (draft.code != null) { const ta = $('#pb-code'); if (ta) ta.value = draft.code; }
+      if (draft.stdin) { const si = $('#pb-stdin'); if (si) si.value = draft.stdin; }
+      if (draft.check) { const cr = $('#pb-check-result'); if (cr) cr.innerHTML = draft.check; }
+      if (draft.out) { const po = $('#pb-out'); if (po) po.textContent = draft.out; }
+    }
+    $('#pb-reset').onclick = () => {
+      const ta = $('#pb-code'); if (ta) ta.value = d.template || '';
+      const cr = $('#pb-check-result'); if (cr) cr.innerHTML = '';
+      const po = $('#pb-out'); if (po) po.textContent = '（尚未运行）';
+      delete _pbDrafts[qid];
+    };
     $('#pb-run').onclick = () => runPythonBankCode();
+    $('#pb-check').onclick = () => checkPythonBankCode();
     $('#pb-answer').onclick = () => showPythonBankAnswer(d.id);
+    $('#pb-flow').onclick = () => openPythonBankFlow();
   } catch (e) {
+    if (_pbCurrent !== qid || !$('#pb-detail')) return;
     box.innerHTML = `<div style="padding:20px;color:#ef4444;">题目加载失败：${escapeHtml(e.message || String(e))}</div>`;
+  }
+}
+
+function openFlowchartModalData(data, title) {
+  let ctrl = null;
+  const isAi = !!(data && data.flowchart && data.flowchart.ai_generated);
+  const prefix = isAi ? '🤖 AI 辅助流程图' : '🧩 运行流程图';
+  modal(`${prefix}${title ? ' · ' + title : ''}`,
+    `<div id="fc-modal-root" style="height:72vh;min-height:430px;"></div>`,
+    () => {}, {
+      okText: '关闭', hideCancel: true, width: '92vw',
+      onClose: () => { if (ctrl) { try { ctrl.destroy(); } catch (e) {} ctrl = null; } }
+    });
+  const root = document.getElementById('fc-modal-root');
+  if (!root) return;
+  if (window.FlowchartModal) {
+    ctrl = window.FlowchartModal.mount(root, data);
+  } else {
+    root.innerHTML = '<div style="padding:20px;color:#b91c1c;font-size:13px;">流程图组件未加载，请刷新页面后重试。</div>';
+  }
+}
+
+function openPythonBankFlow() {
+  if (!_pbLastFlow) return toast('请先点击「运行代码」生成流程图', 'info');
+  const title = $('#pb-detail h2')?.textContent || '';
+  openFlowchartModalData(_pbLastFlow, title);
+}
+
+function _aiFlowBlockReason(code, error, stderr) {
+  const c = String(code || '');
+  if (/[①②③④⑤⑥⑦⑧⑨⑩]/.test(c)) return '模板中仍有 ①②③ 等占位符，请先补全后再运行（不会调用 AI 辅助绘制）';
+  if (/(^|[^A-Za-z0-9_])_{3,}([^A-Za-z0-9_]|$)/.test(c)) return '模板中仍有 ____ 等下划线占位符，请先补全后再运行（不会调用 AI 辅助绘制）';
+  const effective = c.split(/\r?\n/).map(line => line.replace(/#.*$/, '').trim()).filter(Boolean);
+  if (!effective.length) return '代码为空或只有注释，不完整，请先补全后再运行（不会调用 AI 辅助绘制）';
+  const detail = String(error || '') + ' ' + String(stderr || '');
+  if (/语法错误|SyntaxError|IndentationError|invalid character|unexpected EOF|was never closed|invalid syntax/i.test(detail)) {
+    return '代码不完整或存在语法错误，请先修正后再运行（不会调用 AI 辅助绘制）';
+  }
+  return '';
+}
+
+async function aiAssistFlowchart({ code, error, title, qid = null, seq = null, stdout = '', stderr = '', returncode = 0 }) {
+  if (!code || !code.trim()) return;
+  const blocked = _aiFlowBlockReason(code, error, stderr);
+  if (blocked) { toast(blocked, 'warn'); return; }
+  try {
+    const r = await api('/student/python-bank/ai-flowchart', {
+      method: 'POST',
+      body: JSON.stringify({ code, error: error || '', qid: qid || '' }),
+      timeoutMs: 65000,
+    });
+    if (!r || !r.flowchart || !r.flowchart.ok) throw new Error((r && (r.error || r.detail)) || 'AI 未返回可用流程图');
+    const flowData = {
+      code,
+      flowchart: r.flowchart,
+      trace: [],
+      trace_truncated: false,
+      stdout: stdout || '',
+      stderr: stderr || '',
+      returncode: returncode || 0,
+    };
+    if (qid) {
+      if (_pbCurrent !== qid || _pbView !== 'question' || (seq != null && seq !== _pbRunSeq)) return;
+      _pbLastFlow = Object.assign({ qid }, flowData);
+      const fb = $('#pb-flow'); if (fb) fb.style.display = '';
+      openFlowchartModalData(_pbLastFlow, title || '');
+    } else {
+      openFlowchartModalData(flowData, title || '');
+    }
+  } catch (e) {
+    toast('AI 辅助绘制未成功：' + (e.message || '请稍后重试'), 'warn');
   }
 }
 
@@ -7127,27 +7457,139 @@ async function runPythonBankCode() {
   const code = ($('#pb-code')?.value || '').trim();
   const stdin = $('#pb-stdin')?.value || '';
   const out = $('#pb-out');
+  const qid = _pbCurrent;
   if (!code) return toast('代码不能为空', 'warn');
   const btn = $('#pb-run');
   if (btn) { btn.disabled = true; btn.textContent = '运行中…'; }
   if (out) out.textContent = '运行中…';
+  _pbLastFlow = null;
+  const oldFlowBtn = $('#pb-flow');
+  if (oldFlowBtn) oldFlowBtn.style.display = 'none';
+  const seq = ++_pbRunSeq;
   try {
-    const r = await api('/student/run-code', { method: 'POST', body: JSON.stringify({ code, stdin }) });
-    if (!out) return;
+    const r = await api('/student/run-code', {
+      method: 'POST',
+      body: JSON.stringify({ code, stdin, flowchart: true, practice_qid: qid }),
+      timeoutMs: 36000,
+    });
+    if (_pbCurrent !== qid || _pbView !== 'question' || seq !== _pbRunSeq || !$('#pb-detail')) {
+      refreshPbDashboard();
+      return;
+    }
+    if (!out || !out.isConnected) return;
     let text = r.stdout || '';
     if (r.stderr) text += (text ? '\n' : '') + '[stderr]\n' + r.stderr;
     if (!text) text = '（程序没有输出）';
     out.textContent = text + (r.returncode ? `\n\n[退出码 ${r.returncode}]` : '');
+    if (r.flowchart && r.flowchart.ok) {
+      _pbLastFlow = {
+        qid, code,
+        flowchart: r.flowchart,
+        trace: r.trace || [],
+        trace_truncated: !!r.trace_truncated,
+        stdout: r.stdout || '',
+        stderr: r.stderr || '',
+        returncode: r.returncode,
+      };
+      const fbtn = $('#pb-flow');
+      if (fbtn) fbtn.style.display = '';
+      const title = $('#pb-detail h2')?.textContent || '';
+      openFlowchartModalData(_pbLastFlow, title);
+    } else if (r.flowchart && !r.flowchart.ok) {
+      const blocked = _aiFlowBlockReason(code, r.flowchart.error || '', r.stderr || '');
+      if (blocked) {
+        toast(blocked, 'warn');
+      } else {
+        toast('自动流程图未生成，正在尝试 AI 辅助绘制…', 'info');
+        aiAssistFlowchart({
+          code, error: r.flowchart.error || '', qid, seq,
+          title: $('#pb-detail h2')?.textContent || '',
+          stdout: r.stdout || '', stderr: r.stderr || '', returncode: r.returncode,
+        });
+      }
+    }
+    refreshPbDashboard();
   } catch (e) {
-    if (out) out.textContent = '运行失败：' + (e.message || e);
+    if (out && out.isConnected) out.textContent = '运行失败：' + (e.message || e);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '▶ 运行代码'; }
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '▶ 运行代码'; }
+  }
+}
+
+async function checkPythonBankCode() {
+  const qid = _pbCurrent;
+  const code = $('#pb-code')?.value || '';
+  const box = $('#pb-check-result');
+  if (!qid) return;
+  if (!code.trim()) return toast('代码不能为空', 'warn');
+  const btn = $('#pb-check');
+  if (btn) { btn.disabled = true; btn.textContent = '批改中…'; }
+  if (box) box.innerHTML = '<div style="padding:8px 12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;color:#6b7280;font-size:12px;">正在核对每个空…</div>';
+  try {
+    const r = await api(`/student/python-bank/${encodeURIComponent(qid)}/check`, {
+      method: 'POST', body: JSON.stringify({ code }), timeoutMs: 20000,
+    });
+    if (_pbCurrent !== qid || _pbView !== 'question' || !$('#pb-check-result')) return;
+    const rows = (r.blanks || []).map(b => {
+      const ok = b.is_correct;
+      const col = ok ? '#15803d' : (b.status === 'empty' ? '#6b7280' : '#b91c1c');
+      const tag = ok ? '✓ 正确' : (b.status === 'empty' ? '未作答' : '✗ 错误');
+      const ans = b.student_answer ? `你的答案：<code>${escapeHtml(b.student_answer)}</code>` : '未提取到答案（请检查是否仍保留 ①②③ 或改动了模板结构）';
+      return `<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed #e5e7eb;font-size:12px;">
+        <span style="font-weight:600;color:#4338ca;min-width:32px;">${escapeHtml(b.label)}</span>
+        <span style="color:${col};font-weight:600;min-width:52px;">${tag}</span>
+        <span style="color:#6b7280;flex:1;word-break:break-all;">${ans}</span>
+      </div>`;
+    }).join('');
+    const bg = r.passed ? '#f0fdf4' : '#fef2f2';
+    const bd = r.passed ? '#86efac' : '#fecaca';
+    const headCol = r.passed ? '#15803d' : '#b91c1c';
+    box.innerHTML = `<div style="padding:10px 12px;background:${bg};border:1px solid ${bd};border-radius:8px;">
+      <div style="font-size:13px;font-weight:600;color:${headCol};margin-bottom:6px;">
+        ${r.passed ? '🎉 全部正确，已掌握！' : '仍有空需要订正'} · 得分 ${escapeHtml(String(r.score))} 分（${r.correct_blanks}/${r.total_blanks} 空）
+      </div>
+      ${rows}
+      <div style="font-size:11px;color:#6b7280;margin-top:6px;">自测只显示对错，不直接显示参考答案；需要对照可点「👀 查看答案」，答对全部空后自动从错题本移除。</div>
+    </div>`;
+    toast(r.passed ? '全部正确，已标记为掌握！' : '已记录到错题本，请订正后重新提交自测', r.passed ? 'success' : 'warn');
+    refreshPbDashboard();
+  } catch (e) {
+    if (box && box.isConnected) box.innerHTML = `<div style="padding:8px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#b91c1c;font-size:12px;">自测失败：${escapeHtml(e.message || String(e))}</div>`;
+  } finally {
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '✅ 提交自测'; }
+  }
+}
+
+async function refreshPbDashboard() {
+  const seq = ++_pbDashSeq;
+  try {
+    const d = await api('/student/python-bank/dashboard');
+    if (!d || seq !== _pbDashSeq || !$('#pb-detail')) return;
+    _pbDashboard = d;
+    _pbDashErr = '';
+    _pbUpdateMiniSummary();
+    if ($('#pb-progress-chip') && _pbCurrent) {
+      $('#pb-progress-chip').innerHTML = _pbQuestionProgressChip(_pbCurrent);
+    }
+    const listRoot = $('#pb-list');
+    const scrollTop = listRoot ? listRoot.scrollTop : 0;
+    renderPbList();
+    if (listRoot) listRoot.scrollTop = scrollTop;
+    if (_pbView === 'dashboard' && $('#pb-detail')) renderPbDashboard();
+  } catch (e) {
+    if (seq !== _pbDashSeq) return;
+    _pbDashErr = String(e.message || e || '加载失败');
+    if (_pbView === 'dashboard' && $('#pb-detail')) renderPbDashboard();
   }
 }
 
 async function showPythonBankAnswer(qid) {
+  if (_pbCurrent !== qid || _pbView !== 'question') return;
+  const btn = $('#pb-answer');
+  if (btn) { if (btn.disabled) return; btn.disabled = true; }
   try {
-    const a = await api(`/student/python-bank/${encodeURIComponent(qid)}/answer`);
+    const a = await api(`/student/python-bank/${encodeURIComponent(qid)}/answer-view`, { method: 'POST' });
+    if (_pbCurrent !== qid || _pbView !== 'question' || !$('#pb-detail')) return;
     const blanks = (a.blanks || []).map(b =>
       `<div style="padding:4px 0;border-bottom:1px dashed #e5e7eb;">${escapeHtml(b.label || '')} → <code>${escapeHtml((b.answers || []).map(x => String(x)).join(' / ') || '（未配置）')}</code></div>`).join('');
     modal(`参考答案 · ${a.title || ''}`, `
@@ -7156,9 +7598,215 @@ async function showPythonBankAnswer(qid) {
         <div style="margin-top:12px;font-size:12px;color:#6b7280;">完整代码</div>
         <pre style="background:#0d1117;color:#d4d4d4;border-radius:8px;padding:12px;font-size:12px;white-space:pre-wrap;overflow:auto;">${escapeHtml(a.answer_code || '')}</pre>
       </div>`, () => {}, { okText: '关闭', hideCancel: true });
+    refreshPbDashboard();
   } catch (e) {
     toast('答案加载失败：' + (e.message || e), 'error');
+  } finally {
+    const b = $('#pb-answer'); if (b) b.disabled = false;
   }
+}
+
+function renderPbGraphSvg(d) {
+  const nodes = d.knowledge_nodes || [];
+  const edges = d.knowledge_edges || [];
+  if (!nodes.length) return '<div style="color:#9ca3af;font-size:12px;padding:16px;">暂无知识点图谱</div>';
+  const byId = {};
+  nodes.forEach(n => { byId[n.id] = n; });
+  const level = {};
+  const visiting = {};
+  function lv(id) {
+    if (level[id] != null) return level[id];
+    if (visiting[id]) return 0;
+    visiting[id] = 1;
+    const n = byId[id];
+    let best = 0;
+    for (const p of (n && n.prerequisites) || []) {
+      if (byId[p]) best = Math.max(best, lv(p) + 1);
+    }
+    visiting[id] = 0;
+    level[id] = best;
+    return best;
+  }
+  nodes.forEach(n => lv(n.id));
+  const cols = {};
+  nodes.forEach(n => { const l = level[n.id] || 0; (cols[l] = cols[l] || []).push(n); });
+  const levels = Object.keys(cols).map(Number).sort((a, b) => a - b);
+  const margin = 18, colW = 185, nodeW = 158, nodeH = 54, rowH = 68;
+  const maxRows = Math.max(...levels.map(l => cols[l].length), 1);
+  const totalH = margin * 2 + maxRows * rowH;
+  const maxLevel = levels.length ? levels[levels.length - 1] : 0;
+  const totalW = margin * 2 + maxLevel * colW + nodeW;
+  const pos = {};
+  levels.forEach(l => {
+    const arr = cols[l];
+    const y0 = margin + (maxRows * rowH - arr.length * rowH) / 2;
+    arr.forEach((n, i) => {
+      pos[n.id] = { x: margin + l * colW, y: y0 + i * rowH, w: nodeW, h: nodeH };
+    });
+  });
+  let edgeSvg = '';
+  for (const e of edges) {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) continue;
+    const back = (level[e.to] || 0) <= (level[e.from] || 0);
+    let dAttr;
+    if (!back) {
+      const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
+      const dx = Math.max(20, (x2 - x1) / 2);
+      dAttr = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    } else {
+      const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y;
+      const dy = Math.max(18, (y1 - y2) / 2);
+      dAttr = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
+    }
+    edgeSvg += `<path d="${dAttr}" fill="none" stroke="${back ? '#60a5fa' : '#94a3b8'}" stroke-width="${back ? 1.5 : 1.6}" ${back ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#pb-g-arrow)" />`;
+  }
+  let nodeSvg = '';
+  nodes.forEach(n => {
+    const p = pos[n.id];
+    const st = n.status || 'not_started';
+    let fill = '#f1f5f9', stroke = '#cbd5e1', ink = '#64748b';
+    if (st === 'mastered') { fill = '#dcfce7'; stroke = '#16a34a'; ink = '#166534'; }
+    else if (st === 'learning') { fill = n.wrong > 0 ? '#fee2e2' : '#fef3c7'; stroke = n.wrong > 0 ? '#dc2626' : '#d97706'; ink = '#92400e'; }
+    const name = String(n.name || n.id || '');
+    const tip = `${name}：${n.description || ''}（已掌握 ${n.mastered || 0}/${n.total || 0} 题）`;
+    nodeSvg += `<g data-kp-node="${escapeHtml(n.id)}" role="button" tabindex="0" style="cursor:pointer;">
+      <title>${escapeHtml(tip)}</title>
+      <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+      <text x="${p.x + 10}" y="${p.y + 21}" font-size="12.5" font-weight="600" fill="${ink}" font-family="Microsoft YaHei,Arial,sans-serif">${escapeHtml(name.slice(0, 12))}</text>
+      <text x="${p.x + 10}" y="${p.y + 41}" font-size="10.5" fill="${st === 'not_started' ? '#94a3b8' : '#475569'}" font-family="Microsoft YaHei,Arial,sans-serif">掌握 ${Math.round(n.mastery_percent || 0)}% · ${n.mastered || 0}/${n.total || 0}</text>
+    </g>`;
+  });
+  return `<svg viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}" style="display:block;">
+    <defs><marker id="pb-g-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>
+    ${edgeSvg}${nodeSvg}
+  </svg>`;
+}
+
+function renderPbDashboard() {
+  const box = $('#pb-detail');
+  if (!box) return;
+  if (!_pbDashboard) {
+    if (_pbDashErr) {
+      box.innerHTML = `<div style="padding:30px;text-align:center;color:#b91c1c;">学习看板加载失败：${escapeHtml(_pbDashErr)}<br><button class="btn btn-sm btn-secondary" id="pb-board-retry" type="button" style="margin-top:10px;">🔄 重试</button></div>`;
+      const rb = $('#pb-board-retry');
+      if (rb) rb.onclick = () => { _pbDashErr = ''; renderPbDashboard(); };
+      return;
+    }
+    box.innerHTML = '<div style="padding:30px;text-align:center;color:#6b7280;">学习看板加载中…</div>';
+    refreshPbDashboard();
+    return;
+  }
+  const d = _pbDashboard;
+  const s = d.summary || {};
+  const cards = [
+    ['总题数', s.total_questions || 0, '#1d4ed8'],
+    ['已掌握', `${s.mastered || 0}（${s.mastery_percent || 0}%）`, '#15803d'],
+    ['错题待订正', s.wrong || 0, '#b91c1c'],
+    ['已练习', `${s.attempted || 0} 题`, '#7c3aed'],
+    ['累计练习', `${s.total_attempts || 0} 次`, '#0f766e'],
+  ].map(([label, val, color]) => `<div style="flex:1;min-width:120px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;">
+      <div style="font-size:11px;color:#6b7280;">${label}</div>
+      <div style="font-size:19px;font-weight:700;color:${color};margin-top:2px;">${escapeHtml(String(val))}</div>
+    </div>`).join('');
+  const diffRows = (d.difficulty || []).map(x => `<div style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+        <span style="color:${escapeHtml(x.color || '#334155')};font-weight:600;">${escapeHtml(x.stars || '')} ${escapeHtml(x.label || '')}</span>
+        <span style="color:#6b7280;">掌握 ${x.mastered || 0}/${x.total || 0}（${x.mastery_percent || 0}%）</span>
+      </div>
+      <div style="height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;">
+        <div style="height:100%;width:${Math.min(100, Number(x.mastery_percent) || 0)}%;background:${escapeHtml(x.color || '#2563eb')};border-radius:999px;"></div>
+      </div>
+    </div>`).join('');
+  const kpRows = (d.knowledge_nodes || []).map(n => {
+    const stLabel = n.status === 'mastered' ? '已掌握' : (n.status === 'learning' ? '学习中' : '未开始');
+    const stColor = n.status === 'mastered' ? '#15803d' : (n.status === 'learning' ? '#b45309' : '#94a3b8');
+    return `<div data-kp-row="${escapeHtml(n.id)}" role="button" tabindex="0" style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #f1f5f9;cursor:pointer;" title="点击筛选该知识点的题目">
+      <span style="min-width:120px;font-size:12px;font-weight:600;color:#334155;">${escapeHtml(n.name)}</span>
+      <span style="font-size:11px;color:#94a3b8;min-width:56px;">${escapeHtml(n.category || '')}</span>
+      <div style="flex:1;height:7px;background:#f1f5f9;border-radius:999px;overflow:hidden;"><div style="height:100%;width:${Math.min(100, Number(n.mastery_percent) || 0)}%;background:${n.status === 'mastered' ? '#16a34a' : (n.wrong > 0 ? '#ef4444' : '#f59e0b')};"></div></div>
+      <span style="font-size:11px;color:#64748b;min-width:78px;text-align:right;">${n.mastered || 0}/${n.total || 0} 题 · ${Math.round(n.mastery_percent || 0)}%</span>
+      <span style="font-size:11px;color:${stColor};min-width:44px;text-align:right;">${stLabel}</span>
+    </div>`;
+  }).join('');
+  const wrongItems = (d.wrong_book || []).slice(0, 60).map(it => `<div data-pb-open="${escapeHtml(it.id)}" role="button" tabindex="0" style="display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid #f1f5f9;cursor:pointer;">
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;font-weight:600;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title || it.id)}</div>
+        <div style="font-size:11px;color:#94a3b8;">${_pbDiffBadge(it)} · 错 ${it.wrong_count || 0} 次${it.last_score != null ? ' · 最近 ' + escapeHtml(String(it.last_score)) + ' 分' : ''}</div>
+      </div>
+      ${_pbStatusBadge(it)}
+    </div>`).join('') || '<div style="color:#16a34a;font-size:12px;padding:12px 4px;">🎉 暂无错题，继续保持！</div>';
+  const recent = (d.recent_attempts || []).map(a => {
+    let res = '';
+    if (a.action === 'check') res = a.passed ? '✅ 全部正确' : `❌ ${a.score || 0} 分`;
+    else if (a.action === 'run') res = a.returncode ? `退出码 ${a.returncode}` : '运行成功';
+    else res = '已查看';
+    return `<div style="font-size:11px;padding:5px 0;border-bottom:1px dashed #f1f5f9;color:#475569;">
+      <div style="display:flex;justify-content:space-between;gap:6px;"><span style="font-weight:600;color:#334155;">${escapeHtml(a.action_label || a.action)}</span><span style="color:#94a3b8;">${escapeHtml(fmtTime(a.created_at))}</span></div>
+      <div style="color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.title || a.question_id)} · ${escapeHtml(res)}</div>
+    </div>`;
+  }).join('') || '<div style="color:#9ca3af;font-size:12px;padding:8px 0;">还没有练习记录，选一道题开始吧。</div>';
+  box.innerHTML = `
+    <div style="max-width:1120px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:20px;">📊 我的学习看板</h2>
+        <span style="font-size:12px;color:#6b7280;">知识点图谱 · 难度分层 · 错题本 · 练习留痕</span>
+        <span style="flex:1"></span>
+        <button class="btn btn-sm btn-secondary" id="pb-board-refresh" type="button">🔄 刷新</button>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">${cards}</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="flex:1;min-width:300px;border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:4px;">🕸 知识点图谱（点击节点筛题）</div>
+          <div style="font-size:11px;color:#64748b;margin-bottom:8px;">灰=未开始，黄=学习中，红=有错题，绿=已掌握；实线为先修关系（虚线为回边）</div>
+          <div style="overflow:auto;border:1px solid #f1f5f9;border-radius:8px;background:#fafbfc;">${renderPbGraphSvg(d)}</div>
+        </div>
+        <div style="width:300px;flex:none;border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:10px;">🎯 难度分层进度</div>
+          ${diffRows}
+        </div>
+      </div>
+      <div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;margin-bottom:12px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px;">📚 知识点掌握度</div>
+        ${kpRows || '<div style="color:#9ca3af;font-size:12px;">暂无知识点数据</div>'}
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:300px;border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:6px;">📕 错题本 / 待订正 <span style="font-size:11px;font-weight:400;color:#64748b;">（答错或看过答案尚未掌握，点击进入题目）</span></div>
+          <div style="max-height:300px;overflow:auto;">${wrongItems}</div>
+        </div>
+        <div style="width:320px;flex:none;border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:6px;">🕘 最近练习记录</div>
+          <div style="max-height:300px;overflow:auto;">${recent}</div>
+        </div>
+      </div>
+    </div>`;
+  const byId = {};
+  (_pbDashboard.graph?.nodes || []).forEach(n => byId[n.id] = n);
+  const goKp = (el) => {
+    _pbSaveDraft();
+    const kp = el.dataset.kpNode || el.dataset.kpRow;
+    _pbFilters.kp = kp;
+    const sel = $('#pb-kp'); if (sel) sel.value = kp;
+    _pbView = 'list';
+    _pbUpdateTabs();
+    renderPbRight();
+    renderPbList();
+  };
+  box.querySelectorAll('[data-kp-node],[data-kp-row]').forEach(el => {
+    el.onclick = () => goKp(el);
+    el.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goKp(el); }
+    };
+  });
+  box.querySelectorAll('[data-pb-open]').forEach(el => {
+    el.onclick = () => openPythonQuestion(el.dataset.pbOpen);
+    el.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPythonQuestion(el.dataset.pbOpen); }
+    };
+  });
+  const rb = $('#pb-board-refresh');
+  if (rb) rb.onclick = () => { _pbDashboard = null; _pbDashErr = ''; renderPbDashboard(); };
 }
 
 // ============= 学生作业 =============
@@ -7508,7 +8156,10 @@ async function submitAssignmentModal(aid, folderPath = '') {
         toast('提交成功');
         const mainArea = document.getElementById('student-main');
         if (mainArea) renderStudentAssignments(mainArea);
-      } catch (e) { toast(e.message, 'error'); }
+      } catch (e) {
+        toast(e.message, 'error');
+        return false; // 提交失败保留弹窗与已选文件
+      }
     }, { width: '700px' });
 
   bindFileCheckboxes();
@@ -7538,7 +8189,7 @@ async function assignmentFromBank(classes) {
   const items = data.items || [];
   const selected = new Set();
   const scoreOverrides = {};
-  // V6.2.2：默认分值方案（与后端 default_scores 一致）
+  // V6.4.1：默认分值方案（与后端 default_scores 一致）
   const defaultScores = (n) => {
     if (n <= 0) return [];
     if (n === 1) return [10];
@@ -7555,17 +8206,22 @@ async function assignmentFromBank(classes) {
       <input type="checkbox" class="afb-class-cb" value="${escapeHtml(c.id)}" style="accent-color:#4f46e5;" />
       ${escapeHtml(c.class_name)}
     </label>`).join('');
-  const renderRows = (kw = '') => {
+  const renderRows = (kw = '', diff = '') => {
     const q = String(kw || '').trim().toLowerCase();
-    const list = items.filter(it => !q || String(it.folder).includes(q)
-      || (it.title || '').toLowerCase().includes(q) || (it.knowledge || '').toLowerCase().includes(q));
+    const list = items.filter(it => {
+      if (diff && String(it.difficulty || 1) !== String(diff)) return false;
+      if (!q) return true;
+      const hay = [it.folder, it.title, it.knowledge].concat(it.knowledge_names || [], it.knowledge_points || []).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
     return list.map(it => `
       <label style="display:flex;align-items:flex-start;gap:8px;padding:5px 8px;border-bottom:1px solid #f3f4f6;cursor:pointer;">
-        <input type="checkbox" class="afb-q-cb" value="${escapeHtml(it.folder)}" ${selected.has(it.folder) ? 'checked' : ''} data-kw="${escapeHtml((it.title + ' ' + it.knowledge).toLowerCase())}" style="margin-top:3px;accent-color:#4f46e5;" />
+        <input type="checkbox" class="afb-q-cb" value="${escapeHtml(it.folder)}" ${selected.has(it.folder) ? 'checked' : ''} data-kw="${escapeHtml((it.title + ' ' + (it.knowledge || '')).toLowerCase())}" style="margin-top:3px;accent-color:#4f46e5;" />
         <span style="flex:1;min-width:0;">
           <span style="font-size:13px;font-weight:500;">${escapeHtml(it.title)}</span>
+          <span style="font-size:11px;margin-left:6px;color:${escapeHtml(it.difficulty_color || '#16a34a')};font-weight:600;">${escapeHtml(it.difficulty_stars || '')} ${escapeHtml(it.difficulty_label || '')}</span>
           <span style="font-size:11px;color:#9ca3af;margin-left:6px;">${it.blank_count} 空${it.has_images ? ' · 🖼' : ''}${it.has_tables ? ' · 表' : ''}</span>
-          <br><span style="font-size:11px;color:#9ca3af;">${escapeHtml(it.knowledge || '')}</span>
+          <br><span style="font-size:11px;color:#9ca3af;">${escapeHtml(it.knowledge_names && it.knowledge_names.length ? it.knowledge_names.join('、') : (it.knowledge || ''))}</span>
         </span>
       </label>`).join('') || '<div style="padding:16px;color:#9ca3af;text-align:center;">没有匹配的题目</div>';
   };
@@ -7588,6 +8244,9 @@ async function assignmentFromBank(classes) {
       <div style="flex:1;min-width:0;display:flex;flex-direction:column;">
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
           <input id="afb-search" placeholder="🔍 搜索题号 / 文件名 / 知识点" style="flex:1;padding:6px 9px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;" />
+          <select id="afb-diff" style="padding:6px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;" title="按难度筛选">
+            <option value="">全部难度</option><option value="1">★☆☆ 基础</option><option value="2">★★☆ 进阶</option><option value="3">★★★ 挑战</option>
+          </select>
           <button class="btn btn-sm" id="afb-all" type="button">全选当前</button>
           <button class="btn btn-sm" id="afb-none" type="button">全不选</button>
         </div>
@@ -7680,10 +8339,13 @@ async function assignmentFromBank(classes) {
   };
   bind();
   const searchEl = document.getElementById('afb-search');
+  const diffEl = document.getElementById('afb-diff');
+  const rerenderBankRows = () => { listEl.innerHTML = renderRows(searchEl?.value || '', diffEl?.value || ''); bind(); };
   if (searchEl) searchEl.oninput = () => {
     clearTimeout(searchEl._t);
-    searchEl._t = setTimeout(() => { listEl.innerHTML = renderRows(searchEl.value); bind(); }, 120);
+    searchEl._t = setTimeout(rerenderBankRows, 120);
   };
+  if (diffEl) diffEl.onchange = rerenderBankRows;
   document.getElementById('afb-all').onclick = () => {
     document.querySelectorAll('.afb-q-cb').forEach(cb => {
       cb.checked = true; selected.add(cb.value); scoreFor(cb.value);
@@ -9503,6 +10165,145 @@ async function assignmentDetail(a, classes) {
   loadSubs('');
 }
 
+async function tabPythonStats(c) {
+  const myGen = _adminTabGen;
+  let classes = [];
+  try { classes = await api('/admin/classes'); } catch (e) { classes = []; }
+  if (_adminTabGen !== myGen) return;
+  c.innerHTML = `<div class="card">
+    <div class="toolbar"><h2>🧪 题库学情分析</h2><div style="flex:1"></div>
+      <select id="ps-class" style="padding:6px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;">
+        <option value="">全部班级</option>
+        ${(classes || []).map(cl => `<option value="${escapeHtml(cl.id)}">${escapeHtml(cl.class_name)}</option>`).join('')}
+      </select>
+      <select id="ps-days" style="padding:6px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;">
+        <option value="7">最近 7 天</option><option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option>
+      </select>
+      <button class="btn btn-secondary" id="ps-refresh" type="button">🔄 刷新</button>
+    </div>
+    <div id="ps-body"><p style="color:#6b7280;">加载中…</p></div>
+  </div>`;
+  let loadSeq = 0;
+  const load = async () => {
+    const seq = ++loadSeq;
+    const body = $('#ps-body');
+    if (!body) return;
+    body.innerHTML = '<p style="color:#6b7280;">加载中…</p>';
+    const cid = $('#ps-class')?.value || '';
+    const days = $('#ps-days')?.value || '30';
+    try {
+      const d = await api(`/admin/python-bank/analytics?class_id=${encodeURIComponent(cid)}&days=${encodeURIComponent(days)}`);
+      if (seq !== loadSeq || _adminTabGen !== myGen || !$('#ps-body')) return;
+      const s = d.summary || {};
+      const diffRows = (d.difficulty || []).map(x => `<div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+            <span style="font-weight:600;color:${escapeHtml(x.color || '#334155')};">${escapeHtml(x.stars || '')} ${escapeHtml(x.label || '')}</span>
+            <span style="color:#6b7280;">${x.questions || 0} 题 · 掌握 ${x.mastered || 0}/${x.records || 0} 条（${x.mastery_percent || 0}%）</span>
+          </div>
+          <div style="height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;"><div style="height:100%;width:${Math.min(100, Number(x.mastery_percent) || 0)}%;background:${escapeHtml(x.color || '#2563eb')};"></div></div>
+        </div>`).join('');
+      const kpRows = (d.knowledge_nodes || []).map(n => `<tr>
+          <td>${escapeHtml(n.name)}</td>
+          <td style="color:#6b7280;">${escapeHtml(n.category || '')}</td>
+          <td>${n.students || 0}</td>
+          <td>${n.mastered || 0}</td>
+          <td style="color:${n.wrong ? '#b91c1c' : '#6b7280'};">${n.wrong || 0}</td>
+          <td style="min-width:120px;"><div style="display:flex;align-items:center;gap:6px;"><div style="flex:1;height:7px;background:#f1f5f9;border-radius:999px;overflow:hidden;"><div style="height:100%;width:${Math.min(100, Number(n.mastery_percent) || 0)}%;background:${n.mastery_percent >= 80 ? '#16a34a' : (n.wrong ? '#ef4444' : '#f59e0b')};"></div></div><span style="font-size:11px;color:#64748b;">${n.mastery_percent || 0}%</span></div></td>
+        </tr>`).join('');
+      const hardRows = (d.questions || []).slice(0, 15).map(q => `<tr>
+          <td>${escapeHtml(q.title || q.id)}</td>
+          <td><span style="color:${escapeHtml(q.difficulty_color || '#16a34a')};font-weight:600;font-size:11px;">${escapeHtml(q.difficulty_stars || '')} ${escapeHtml(q.difficulty_label || '')}</span></td>
+          <td>${q.students || 0}</td>
+          <td>${q.mastered || 0}</td>
+          <td style="color:${q.wrong ? '#b91c1c' : '#6b7280'};font-weight:600;">${q.wrong || 0}</td>
+          <td>${q.pass_rate || 0}%</td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:#9ca3af;">暂无练习数据</td></tr>';
+      const stuRows = (d.students || []).map(st => `<tr>
+          <td>${escapeHtml(st.student_no || st.student_id || '')}</td>
+          <td>${escapeHtml(st.name || '')}</td>
+          <td>${escapeHtml(st.class_name || '')}</td>
+          <td>${st.attempted || 0}</td>
+          <td style="color:#15803d;font-weight:600;">${st.mastered || 0}</td>
+          <td style="color:${st.wrong ? '#b91c1c' : '#6b7280'};font-weight:600;">${st.wrong || 0}</td>
+          <td>${st.attempts || 0}</td>
+          <td style="font-size:11px;color:#6b7280;">${escapeHtml(fmtTime(st.last_attempt_at))}</td>
+          <td><button class="btn btn-sm btn-secondary" data-ps-stu="${escapeHtml(st.student_id)}" type="button">详情</button></td>
+        </tr>`).join('') || '<tr><td colspan="9" style="color:#9ca3af;">暂无学生练习记录</td></tr>';
+      body.innerHTML = `
+        <div class="stat-grid" style="margin-bottom:14px;">
+          <div class="stat-card"><div class="label">学生数（已练/总数）</div><div class="value">${s.active_students || 0}/${s.total_students || 0}</div></div>
+          <div class="stat-card"><div class="label">近 ${s.days || 30} 天练习人次</div><div class="value">${s.attempts || 0}</div></div>
+          <div class="stat-card"><div class="label">已掌握（生·题）</div><div class="value" style="color:#15803d;">${s.mastered_records || 0}</div></div>
+          <div class="stat-card"><div class="label">错题待订正</div><div class="value" style="color:#b91c1c;">${s.wrong_records || 0}</div></div>
+          <div class="stat-card"><div class="label">整体掌握率</div><div class="value">${s.mastery_percent || 0}%</div></div>
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px;">
+          <div style="width:300px;flex:none;border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;">
+            <div style="font-size:13px;font-weight:600;margin-bottom:10px;">🎯 难度分层掌握情况</div>
+            ${diffRows || '<div style="color:#9ca3af;font-size:12px;">暂无数据</div>'}
+          </div>
+          <div style="flex:1;min-width:320px;border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;">
+            <div style="font-size:13px;font-weight:600;margin-bottom:8px;">🕸 知识点掌握度（按学生练习记录）</div>
+            <div style="overflow:auto;max-height:300px;">
+              <table><thead><tr><th>知识点</th><th>类别</th><th>练习学生</th><th>掌握</th><th>错题</th><th>掌握率</th></tr></thead>
+              <tbody>${kpRows || '<tr><td colspan="6" style="color:#9ca3af;">暂无数据</td></tr>'}</tbody></table>
+            </div>
+          </div>
+        </div>
+        <div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;margin-bottom:14px;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px;">🔥 错题最多 / 最需讲解的题目 <span style="font-size:11px;font-weight:400;color:#9ca3af;">（按待订正人数排序，最多显示 15 题）</span></div>
+          <div style="overflow:auto;"><table><thead><tr><th>题目</th><th>难度</th><th>练习学生</th><th>已掌握</th><th>错题</th><th>掌握率</th></tr></thead>
+          <tbody>${hardRows}</tbody></table></div>
+        </div>
+        <div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px;">👨‍🎓 学生练习明细 <span style="font-size:11px;font-weight:400;color:#9ca3af;">（点击「详情」查看该生知识点掌握度、错题本与最近练习）</span></div>
+          <div style="overflow:auto;max-height:420px;"><table><thead><tr><th>学号</th><th>姓名</th><th>班级</th><th>已练</th><th>已掌握</th><th>错题</th><th>练习次数</th><th>最近练习</th><th>操作</th></tr></thead>
+          <tbody>${stuRows}</tbody></table></div>
+        </div>`;
+      body.querySelectorAll('[data-ps-stu]').forEach(btn => {
+        btn.onclick = () => showPbStudentDetail(btn.dataset.psStu);
+      });
+    } catch (e) {
+      if (seq === loadSeq && $('#ps-body')) $('#ps-body').innerHTML = `<p style="color:#ef4444;">加载失败：${escapeHtml(e.message || String(e))}</p>`;
+    }
+  };
+  $('#ps-class').onchange = load;
+  $('#ps-days').onchange = load;
+  $('#ps-refresh').onclick = load;
+  await load();
+}
+
+async function showPbStudentDetail(sid) {
+  try {
+    const d = await api(`/admin/python-bank/students/${encodeURIComponent(sid)}`);
+    const st = d.student || {};
+    const s = d.summary || {};
+    const wrong = (d.wrong_book || []).slice(0, 30).map(it => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed #f1f5f9;font-size:12px;">
+      <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title || it.id)}</span>
+      <span style="font-size:11px;color:${it.status === 'wrong' ? '#b91c1c' : '#6b7280'};">${escapeHtml(it.status_label || '')}${it.wrong_count ? ' ×' + it.wrong_count : ''}</span>
+    </div>`).join('') || '<div style="color:#16a34a;font-size:12px;padding:8px 0;">暂无错题</div>';
+    const recent = (d.recent_attempts || []).slice(0, 20).map(a => `<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px dashed #f1f5f9;font-size:12px;">
+      <span style="color:#6b7280;min-width:96px;">${escapeHtml(fmtTime(a.created_at))}</span>
+      <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.title || a.question_id)}</span>
+      <span style="color:#475569;">${escapeHtml(a.action_label || a.action)}${a.action === 'check' ? (a.passed ? ' · 正确' : ' · ' + (a.score || 0) + ' 分') : ''}</span>
+    </div>`).join('') || '<div style="color:#9ca3af;font-size:12px;padding:8px 0;">暂无练习记录</div>';
+    modal(`👨‍🎓 ${st.name || ''}（${st.student_no || st.student_id || ''}）· 题库练习详情`, `
+      <div style="font-size:13px;line-height:1.8;max-height:66vh;overflow:auto;">
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;">
+          <span>班级：<b>${escapeHtml(st.class_name || '')}</b></span>
+          <span>已练习：<b>${s.attempted || 0}</b> 题</span>
+          <span style="color:#15803d;">已掌握：<b>${s.mastered || 0}</b> 题</span>
+          <span style="color:#b91c1c;">错题待订正：<b>${s.wrong || 0}</b> 题</span>
+          <span>累计练习：<b>${s.total_attempts || 0}</b> 次</span>
+        </div>
+        <div style="font-weight:600;margin:8px 0 4px;">错题本 / 待订正</div>${wrong}
+        <div style="font-weight:600;margin:12px 0 4px;">最近练习留痕</div>${recent}
+      </div>`, () => {}, { okText: '关闭', hideCancel: true, width: '720px' });
+  } catch (e) {
+    toast('学生练习详情加载失败：' + (e.message || e), 'error');
+  }
+}
+
 async function tabAssignmentStats(c) {
   const myGen = _adminTabGen;
   // 加载兜底提示：全量聚合统计在数据量大时可能较慢
@@ -9706,6 +10507,7 @@ function gradingPanel(a, sub, allSubs) {
           <span style="font-size:12px;color:#6b7280;white-space:nowrap;">标准输入：</span>
           <textarea id="grade-stdin" placeholder="如有多个 input() 用换行分隔" rows="2" style="flex:1;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;font-family:Consolas,monospace;resize:vertical;"></textarea>
           <button class="btn btn-sm btn-primary" id="grade-run" style="white-space:nowrap;">▶ 运行</button>
+          <button class="btn btn-sm" id="grade-flow" style="white-space:nowrap;" title="运行并弹出流程图（不关闭批改面板）">🧩 流程图</button>
         </div>
         <pre id="grade-output" style="margin-top:6px;background:#0d1117;color:#98c379;padding:10px;border-radius:6px;font-size:12px;max-height:150px;overflow:auto;white-space:pre-wrap;font-family:Consolas,monospace;display:none;"></pre>
       </div>
@@ -9755,17 +10557,28 @@ function gradingPanel(a, sub, allSubs) {
     };
   });
 
-  $('#grade-run').onclick = async () => {
-    const code = files[currentGfIdx]?.content||'';
-    if (!code.trim()) return toast('当前文件无代码内容', 'warn');
+  async function runGradeCode(withFlow) {
+    const rawCode = files[currentGfIdx]?.content||'';
+    const code = rawCode.trim();
+    if (!code) return toast('当前文件无代码内容', 'warn');
+    const gradeRunBtn = $('#grade-run');
+    const gradeFlowBtn = $('#grade-flow');
+    if ((gradeRunBtn && gradeRunBtn.disabled) || (gradeFlowBtn && gradeFlowBtn.disabled)) return;
+    if (gradeRunBtn) gradeRunBtn.disabled = true;
+    if (gradeFlowBtn) gradeFlowBtn.disabled = true;
+    const restoreGradeButtons = () => {
+      if (gradeRunBtn && gradeRunBtn.isConnected) gradeRunBtn.disabled = false;
+      if (gradeFlowBtn && gradeFlowBtn.isConnected) gradeFlowBtn.disabled = false;
+    };
     const stdin = $('#grade-stdin')?.value || '';
     const out = $('#grade-output');
-    out.style.display = 'block'; out.textContent = '运行中…（最多 15 秒）'; out.style.color = '#c9d1d9';
+    out.style.display = 'block'; out.textContent = '运行中…（最多 30 秒）'; out.style.color = '#c9d1d9';
     const startTime = Date.now();
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 15000);
-      const r = await api('/admin/assignments/run-code', { method: 'POST', body: JSON.stringify({ code, stdin }), signal: ctrl.signal });
+      const timer = setTimeout(() => ctrl.abort(), 36000);
+      const reqBody = withFlow ? { code, stdin, flowchart: true } : { code, stdin };
+      const r = await api('/admin/assignments/run-code', { method: 'POST', body: JSON.stringify(reqBody), signal: ctrl.signal });
       clearTimeout(timer);
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
       let display = '';
@@ -9775,16 +10588,39 @@ function gradingPanel(a, sub, allSubs) {
       display += `\n\n--- 返回码: ${r.returncode} | 耗时: ${elapsed}s ---`;
       out.textContent = display;
       out.style.color = r.returncode !== 0 ? '#e06c75' : '#98c379';
+      if (withFlow && r.flowchart) {
+        if (r.flowchart.ok) {
+          if (window.FlowchartModal && window.FlowchartModal.openOverlay) {
+            window.FlowchartModal.openOverlay({
+              code,
+              flowchart: r.flowchart,
+              trace: r.trace || [],
+              trace_truncated: !!r.trace_truncated,
+              stdout: r.stdout || '',
+              stderr: r.stderr || '',
+              returncode: r.returncode
+            }, `作业批改 · ${files[currentGfIdx]?.name || '代码文件'}`);
+          } else {
+            toast('流程图组件未加载，请刷新页面后重试', 'error');
+          }
+        } else {
+          toast('流程图未生成：' + (r.flowchart.error || '代码暂无法解析'), 'warn');
+        }
+      }
     } catch (e) {
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
       if (e.name === 'AbortError') {
-        out.textContent = `⏱ 执行超时（超过 15 秒）\n[耗时 ${elapsed}s]`;
+        out.textContent = `⏱ 执行超时（超过 30 秒）\n[耗时 ${elapsed}s]`;
       } else {
         out.textContent = '【系统错误】\n' + (e.message || '请求失败');
       }
       out.style.color = '#e06c75';
+    } finally {
+      restoreGradeButtons();
     }
-  };
+  }
+  $('#grade-run').onclick = () => runGradeCode(false);
+  $('#grade-flow').onclick = () => runGradeCode(true);
 
   // 上一个/下一个学生导航（先保存当前批改，再切换）
   var gp = document.getElementById('grade-prev');

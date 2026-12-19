@@ -269,7 +269,6 @@ def test_frontend_teacher_files_modal_reentrant_rebuild():
     src = _code("frontend/app.js")
     _check("弹窗创建封装为 renderTeacherFilesModal",
            "const renderTeacherFilesModal = () => {" in src)
-    body = _strip_comments(inspect.getsource(lambda: None))  # 占位，防误报参考
     tf_zone = src[src.find("async function showTeacherFilesModal"):src.find("async function showDistributeModal")]
     _check("重命名成功后重建父弹窗（不再直接 loadDir）",
            tf_zone.count("renderTeacherFilesModal();") >= 3,

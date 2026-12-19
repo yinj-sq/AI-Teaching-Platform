@@ -11,6 +11,7 @@ from auth import create_token, get_current_student
 from preset_models import CHINESE_PROVIDERS
 from utils import utcnow, get_client_ip
 from utils_sandbox import run_code_isolated
+from services.python_flowchart import build_flowchart
 from services.login_session import (
     open_session, session_active, same_machine, sanitize_device_id,
     single_device_enabled, conflict_message, idle_seconds,
@@ -437,8 +438,12 @@ def models(database=Depends(get_db), s: dict = Depends(get_current_student)):
 
 
 @router.post("/run-code")
-async def run_code(body: dict, s: dict = Depends(get_current_student)):
-    """在隔离沙箱中运行 Python 代码并返回输出（CRIT-1 修复后）。"""
+async def run_code(body: dict, s: dict = Depends(get_current_student), database=Depends(get_db)):
+    """在隔离沙箱中运行 Python 代码并返回输出（CRIT-1 修复后）。
+
+    V6.4：可选 practice_qid——来自 Python 题库的运行会顺带记录一次练习留痕
+    （不改变代码隔离、限流和返回结构；记录失败不影响运行结果）。
+    """
     from config import settings
     code = body.get("code", "")
     stdin_text = body.get("stdin", "")
@@ -465,18 +470,32 @@ async def run_code(body: dict, s: dict = Depends(get_current_student)):
         raise HTTPException(429, str(_pe))
 
     timeout = getattr(settings, "CODE_RUN_TIMEOUT", 10) or 10
+    # 可选：流程图演示（V6.3）。只有显式请求 flowchart=true 才采集轨迹，
+    # 普通运行路径与返回结构保持不变。
+    want_flow = body.get("flowchart") is True
 
     # 终审修复（P1-9）：沙箱执行放入独立线程池（与 notebook_run 对齐）——
     # run_code_isolated 阻塞等待子进程，占用默认执行器会与 DB 往返共享线程，
     # 沙箱并发一高即拖垮全应用。_SANDBOX_EXECUTOR 在 utils_sandbox.py 模块级
-    # 定义（8 线程独立池），此处局部导入避免与测试的 fake 模块冲突。
-    from utils_sandbox import _SANDBOX_EXECUTOR
+    # 定义（默认 32 线程独立池，见 SANDBOX_MAX_WORKERS），此处局部导入避免与测试的 fake 模块冲突。
+    from utils_sandbox import _SANDBOX_EXECUTOR, try_enter_sandbox, leave_sandbox
     loop = asyncio.get_running_loop()
-    # V4.4.6：统一入口——配置 SANDBOX_URL 时由独立沙箱容器执行（OS 级隔离）
-    result = await loop.run_in_executor(
-        _SANDBOX_EXECUTOR,
-        lambda: run_code_isolated(code, stdin_text=stdin_text, timeout=timeout, prefix="student_run_"),
-    )
+    _sid_key = str(s.get("id") or s.get("_id") or "")
+    if not try_enter_sandbox(_sid_key):
+        raise HTTPException(429, "已有代码正在运行，请等待完成后重试")
+
+    def _run():
+        # V4.4.6：统一入口——配置 SANDBOX_URL 时由独立沙箱容器执行（OS 级隔离）
+        res = run_code_isolated(
+            code, stdin_text=stdin_text, timeout=timeout, prefix="student_run_", trace=want_flow
+        )
+        flow = build_flowchart(code) if want_flow else None
+        return res, flow
+
+    try:
+        result, flow = await loop.run_in_executor(_SANDBOX_EXECUTOR, _run)
+    finally:
+        leave_sandbox(_sid_key)
     out = {
         "stdout": result["stdout"],
         "stderr": result["stderr"] if not result["timed_out"] else f"执行超时（{timeout} 秒），程序可能包含无限循环或耗时过长",
@@ -484,4 +503,19 @@ async def run_code(body: dict, s: dict = Depends(get_current_student)):
     }
     if result["timed_out"]:
         out["returncode"] = -1
+    if want_flow:
+        out["flowchart"] = flow
+        tr = result.get("trace")
+        out["trace"] = tr if isinstance(tr, list) else []
+        out["trace_truncated"] = bool(result.get("trace_truncated", False))
+    practice_qid = body.get("practice_qid")
+    if isinstance(practice_qid, str) and re.fullmatch(r"q\d{1,3}", practice_qid) and database is not None:
+        try:
+            from services import python_practice
+            _prog = await asyncio.to_thread(
+                python_practice.record_run_event, database, s, practice_qid, code, result)
+            if _prog:
+                out["practice_recorded"] = True
+        except Exception:
+            pass
     return out

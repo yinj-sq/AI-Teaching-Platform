@@ -51,7 +51,7 @@ def test_bank_api_shape_and_images():
     detail = get_python_question("q98", _=None)
     assert detail["images"] and detail["images"][0].startswith("data:image/png;base64,")
     assert "answer_code" not in detail
-    answer = get_python_answer("q98", _=None)
+    answer = get_python_answer("q98", s={"id": "test-sid", "_id": "test-sid"}, database=None)
     assert answer["answer_code"] and "answer_code" in answer
 
 

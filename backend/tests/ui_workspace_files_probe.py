@@ -21,7 +21,11 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:8000").rstrip("/")
+BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:8010").rstrip("/")
+# V6.3 安全审查：探针会登录并操作页面，默认端口从 8000 改为 8010，
+# 且必须指向隔离测试库，避免误跑生产实例污染真实班级/设置。
+if not os.environ.get("DATABASE_NAME", "").startswith("aitp_test_"):
+    raise SystemExit("UI 探针只能在隔离测试库运行：请通过 run_isolated_review.py 运行，或设置 DATABASE_NAME=aitp_test_* 与 E2E_BASE 指向测试实例")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENV = (ROOT.parent / "deploy" / ".env").read_text(encoding="utf-8")
 

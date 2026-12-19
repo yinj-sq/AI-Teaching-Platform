@@ -3,7 +3,13 @@
     "name": "Python 编程练习题库",
     "source": "目录1：2025级Python正考题汇总",
     "count": 123,
-    "note": "题目描述、模板与答案来自《2025级Python正考题汇总》及配套程序文件夹。"
+    "note": "题目描述、模板与答案来自《2025级Python正考题汇总》及配套程序文件夹。",
+    "knowledge_graph": "knowledge_graph.json",
+    "difficulty_levels": {
+      "1": "基础",
+      "2": "进阶",
+      "3": "挑战"
+    }
   },
   "questions": [
     {
@@ -35,7 +41,13 @@
             "10<s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q3",
@@ -65,7 +77,15 @@
             "s/(n-2)"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "loop_count",
+        "list"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q91",
@@ -95,7 +115,13 @@
             "money"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q92",
@@ -127,7 +153,15 @@
             "year+=1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q93",
@@ -158,7 +192,14 @@
             "m"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "loop_cond"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q94",
@@ -188,7 +229,13 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q95",
@@ -219,7 +266,14 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch",
+        "loop_cond"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q96",
@@ -250,7 +304,14 @@
             "a"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q97",
@@ -280,7 +341,14 @@
             "maxx"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "branch",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q98",
@@ -313,7 +381,13 @@
             "1+i"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q99",
@@ -345,7 +419,16 @@
             "i+=1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "builtin_func",
+        "condition",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q100",
@@ -376,7 +459,14 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q101",
@@ -408,7 +498,14 @@
             "i*f"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q102",
@@ -439,7 +536,13 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q103",
@@ -472,7 +575,14 @@
             "f(n)"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "branch",
+        "function"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q105",
@@ -504,7 +614,13 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "function"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q106",
@@ -537,7 +653,14 @@
             "f(n)"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch",
+        "function"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q107",
@@ -567,7 +690,15 @@
             "break"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "builtin_func",
+        "branch",
+        "loop_count",
+        "loop_break"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q108",
@@ -597,7 +728,14 @@
             "f(a,b)"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "branch",
+        "function"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q109",
@@ -627,7 +765,14 @@
             "f2"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q110",
@@ -657,7 +802,15 @@
             "shengxiao(myyear)"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "loop_cond",
+        "list",
+        "function"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q111",
@@ -687,7 +840,14 @@
             "total"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q112",
@@ -717,7 +877,14 @@
             "10"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "branch",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q113",
@@ -747,7 +914,13 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q114",
@@ -780,7 +953,14 @@
             "y"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q115",
@@ -811,7 +991,16 @@
             "a+s2"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q116",
@@ -841,14 +1030,22 @@
             "s/n"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q117",
       "folder": "117",
       "title": "117 · C1-16",
       "knowledge": "初值，range函数，累加器",
-      "description": "数学家高斯在很小的时候就能快速算出1＋2＋3...＋100的结果是5050，可以用编程的方式验证结果。\n\ns = ①  # 设置s的初始值",
+      "description": "数学家高斯在很小的时候就能快速算出1＋2＋3...＋100的结果是5050，可以用编程的方式验证结果。\n\ns = ____  # 设置s的初始值",
       "template": "s = ①  # 设置s的初始值\nfor i in range(1,  ②):  # 只需填一个数字\n    s += ③  # 求前i个数之和\nprint(\"1+2+3+4+……+100的结果是：\", s)\n",
       "file_name": "C1-16.py",
       "images": [],
@@ -871,7 +1068,14 @@
             "i"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q118",
@@ -901,7 +1105,14 @@
             "high"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q122",
@@ -932,7 +1143,16 @@
             "1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "builtin_func",
+        "condition",
+        "branch",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q123",
@@ -963,7 +1183,14 @@
             "2"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q124",
@@ -993,7 +1220,14 @@
             "g"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q125",
@@ -1023,7 +1257,16 @@
             "cnt"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "condition",
+        "branch",
+        "loop_cond"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q127",
@@ -1053,14 +1296,22 @@
             "=="
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q128",
       "folder": "128",
       "title": "128 · C2-10",
       "knowledge": "初值，range函数，表达式",
-      "description": "根据以下公式求π的近似值。\n（见下图）\ns = ①",
+      "description": "根据以下公式求π的近似值。\n（见下图）\ns = ____",
       "template": "s = ①\nfor i in range(1, ②):  # 此处仅填一个数\n    s += 1/i**2\np = (③)**0.5\nprint(\"π的近似值\", round(p, 2))",
       "file_name": "C2-10.py",
       "images": [
@@ -1086,7 +1337,15 @@
             "s*6"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "builtin_func",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q129",
@@ -1117,7 +1376,14 @@
             "m+20"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q130",
@@ -1147,7 +1413,14 @@
             "ticket*2"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q131",
@@ -1178,7 +1451,16 @@
             "s+=1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "operator",
+        "branch",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q132",
@@ -1208,7 +1490,14 @@
             "1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q133",
@@ -1238,14 +1527,23 @@
             "i"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "loop_count",
+        "loop_cond",
+        "list"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q135",
       "folder": "135",
       "title": "135 · C2-14",
       "knowledge": "表达式，条件表达式，代入函数",
-      "description": "辗转相除法求最大公约数。打升“135”",
+      "description": "辗转相除法求最大公约数。",
       "template": "def gcd(m,n):\n        r=  ①   #计算m整除n的余数 \n        while  ②  :     #余数不为0时重复\n            m=n\n            n=r\n            r=m%n\n        return  n      \na=int(input('请输入a的值:'))\nb=int(input('请输入b的值:'))\nprint('最大公约数是:', ③(a,b))",
       "file_name": "C2-14.py",
       "images": [],
@@ -1268,14 +1566,22 @@
             "gcd"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "condition",
+        "loop_cond",
+        "function"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q136",
       "folder": "136",
       "title": "136 · C2-17",
       "knowledge": "表达式，变量",
-      "description": "一球从100米高度自由落下，每次落地后反跳回原高度的一半；再落下，求它在第10次落地时，共经过多少路程？第10次反弹多高？\n\ns = 100  # 球下落的高度\nh = s / ①  # 球第一次的反弹高度",
+      "description": "一球从100米高度自由落下，每次落地后反跳回原高度的一半；再落下，求它在第10次落地时，共经过多少路程？第10次反弹多高？\n\ns = 100  # 球下落的高度\nh = s / ____  # 球第一次的反弹高度",
       "template": "s = 100  # 球下落的高度\nh = s / ①  # 球第一次的反弹高度\nfor n in range(9):\n    s = s+2*h\n    h = ②  # 反弹回原来高度的一半\nprint(\"总共经过路程：\", ③)\nprint(\"第10次反弹高度：\", h)\n",
       "file_name": "C2-17.py",
       "images": [],
@@ -1298,7 +1604,14 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q137",
@@ -1328,7 +1641,14 @@
             "//"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "operator",
+        "condition",
+        "loop_cond"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q138",
@@ -1359,7 +1679,14 @@
             "print(120)"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q139",
@@ -1389,7 +1716,13 @@
             "0.6"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q140",
@@ -1419,7 +1752,14 @@
             "n//(m-1)+1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q141",
@@ -1451,7 +1791,14 @@
             "money,2"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "builtin_func",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q142",
@@ -1482,7 +1829,15 @@
             "y"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "condition",
+        "loop_cond"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q143",
@@ -1512,7 +1867,13 @@
             "v"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "operator"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q144",
@@ -1542,7 +1903,14 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "expression"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q145",
@@ -1573,7 +1941,14 @@
             "s/n"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q146",
@@ -1603,7 +1978,15 @@
             "1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q147",
@@ -1633,7 +2016,13 @@
             "10"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "operator",
+        "expression"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q148",
@@ -1663,7 +2052,14 @@
             "and"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "operator",
+        "expression",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q149",
@@ -1693,7 +2089,16 @@
             "=="
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q151",
@@ -1725,7 +2130,14 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "operator",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q153",
@@ -1756,7 +2168,15 @@
             "c"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "expression",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q155",
@@ -1786,14 +2206,21 @@
             "nmin"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "branch",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q156",
       "folder": "156",
       "title": "156 · E1-12",
       "knowledge": "初值，计数循环，累加器",
-      "description": "统计班费支出的总额。\n\nc = [23, 12, 99, 63, 14, 99, 13, 88, 999]     # 班费支出列表\ns = ①     # 班费支出总和",
+      "description": "统计班费支出的总额。\n\nc = [23, 12, 99, 63, 14, 99, 13, 88, 999]     # 班费支出列表\ns = ____     # 班费支出总和",
       "template": "c = [23, 12, 99, 63, 14, 99, 13, 88, 999]     # 班费支出列表\ns = ①     # 班费支出总和\nfor i  ②  c:    # 读取列表中的金额\n    s = ③  + i\nprint(s)\n",
       "file_name": "E1-12.py",
       "images": [],
@@ -1816,14 +2243,21 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q159",
       "folder": "159",
       "title": "159 · E1-15",
       "knowledge": "初值，range函数，条件表达式",
-      "description": "寻找100以内所有能被2整除，且不能被3整除的数字，统计并输出这些数字的总数量。\n\ns = ①     # 定义统计数量初始值",
+      "description": "寻找100以内所有能被2整除，且不能被3整除的数字，统计并输出这些数字的总数量。\n\ns = ____     # 定义统计数量初始值",
       "template": "s = ①     # 定义统计数量初始值\nfor i in range(1,  ② ):     # 此处只需填一个数\n    if i % 2 == 0 and  ③ :    # 请使用求余运算符进行判断\n       s = s+1\nprint( ④ )\n",
       "file_name": "E1-15.py",
       "images": [],
@@ -1852,7 +2286,15 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q160",
@@ -1885,7 +2327,13 @@
             "(1+i)"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q170",
@@ -1915,7 +2363,15 @@
             "sc"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "builtin_func",
+        "loop_count",
+        "list"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q172",
@@ -1948,7 +2404,15 @@
             "year"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "condition",
+        "loop_cond"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q174",
@@ -1978,7 +2442,13 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "builtin_func"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q177",
@@ -2009,7 +2479,14 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q178",
@@ -2039,7 +2516,14 @@
             "1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch",
+        "loop_count"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q179",
@@ -2069,7 +2553,14 @@
             "Bike"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q181",
@@ -2099,7 +2590,13 @@
             "grade==\"D\""
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q189",
@@ -2129,7 +2626,13 @@
             "2"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "builtin_func"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q190",
@@ -2159,7 +2662,14 @@
             "price"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "builtin_func",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q191",
@@ -2189,7 +2699,13 @@
             "grade"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q192",
@@ -2219,7 +2735,14 @@
             "x"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q193",
@@ -2249,7 +2772,13 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q194",
@@ -2279,7 +2808,15 @@
             "x"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q195",
@@ -2309,7 +2846,14 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "operator",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q196",
@@ -2346,7 +2890,15 @@
             "1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "builtin_func",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q197",
@@ -2376,7 +2928,15 @@
             "c"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q199",
@@ -2408,7 +2968,14 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q200",
@@ -2438,7 +3005,13 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q202",
@@ -2469,7 +3042,13 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q203",
@@ -2500,7 +3079,13 @@
             "c"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q204",
@@ -2531,7 +3116,13 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q205",
@@ -2562,7 +3153,14 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q206",
@@ -2593,7 +3191,14 @@
             "1+index"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q210",
@@ -2628,7 +3233,14 @@
             "c"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "expression"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q211",
@@ -2661,7 +3273,14 @@
             "z"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "expression"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q212",
@@ -2692,7 +3311,14 @@
             "p"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q218",
@@ -2725,7 +3351,14 @@
             "an"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "expression"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q219",
@@ -2756,7 +3389,14 @@
             "t"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "expression"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q220",
@@ -2787,7 +3427,14 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q221",
@@ -2817,7 +3464,13 @@
             "1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q225",
@@ -2853,7 +3506,16 @@
             "i"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "expression",
+        "branch",
+        "loop_cond"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q226",
@@ -2884,7 +3546,13 @@
             "print"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q227",
@@ -2920,7 +3588,13 @@
             "else"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "operator",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q230",
@@ -2950,7 +3624,14 @@
             "n//10"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "expression",
+        "loop_cond"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q231",
@@ -2982,7 +3663,15 @@
             "1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "loop_cond",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q232",
@@ -3012,7 +3701,14 @@
             "s/n"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q233",
@@ -3048,7 +3744,16 @@
             "i"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q234",
@@ -3085,7 +3790,13 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q315",
@@ -3115,14 +3826,21 @@
             "data*3"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "expression",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q322",
       "folder": "322",
       "title": "322 · 三角形",
       "knowledge": "初值，变量，累加器",
-      "description": "利用嵌套的for循环，用字母T输出一个直角三角形。该三角形的最窄处是一个字符，最宽处是7个字符。效果如下：\nT\nTT\nTTT\nTTTT\nTTTTT\nTTTTTT\nTTTTTTT\n\nfor i in range(1,①):\n    s = \"\"\n    for j in range(0,②):\n         ③=\"T\"\n    print ( s )",
+      "description": "利用嵌套的for循环，用字母T输出一个直角三角形。该三角形的最窄处是一个字符，最宽处是7个字符。效果如下：\nT\nTT\nTTT\nTTTT\nTTTTT\nTTTTTT\nTTTTTTT\n\nfor i in range(1,____):\n    s = \"\"\n    for j in range(0,____):\n         ____=\"T\"\n    print ( s )",
       "template": "for i in range(1,①):\n    s = \"\"\n    for j in range(0,②):\n         ③=\"T\"\n    print ( s )\n",
       "file_name": "三角形.py",
       "images": [],
@@ -3145,7 +3863,13 @@
             "s+"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "variable",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q326",
@@ -3176,7 +3900,16 @@
             "3<=count"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q338",
@@ -3206,7 +3939,14 @@
             "n"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "branch",
+        "function"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q339",
@@ -3236,7 +3976,14 @@
             "n"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "expression"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q341",
@@ -3266,7 +4013,16 @@
             "j"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch",
+        "loop_count",
+        "function"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q342",
@@ -3296,7 +4052,14 @@
             "round"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "builtin_func",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q343",
@@ -3332,7 +4095,13 @@
             "opp_a"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "loop_count",
+        "list"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q344",
@@ -3362,7 +4131,13 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "operator"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q346",
@@ -3392,7 +4167,15 @@
             "x"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q351",
@@ -3428,7 +4211,15 @@
             "num"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q356",
@@ -3464,7 +4255,14 @@
             "2"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "builtin_func",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q360",
@@ -3494,7 +4292,13 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q361",
@@ -3524,7 +4328,14 @@
             "b"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "branch",
+        "function"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q364",
@@ -3560,7 +4371,15 @@
             "fact(i)"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch",
+        "loop_count",
+        "function"
+      ],
+      "difficulty": 3
     },
     {
       "id": "q367",
@@ -3592,7 +4411,14 @@
             "-x"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "expression",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q369",
@@ -3631,7 +4457,14 @@
             "print"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "expression",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q374",
@@ -3662,7 +4495,14 @@
             "print(\"不合格\")"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "datatype",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q375",
@@ -3692,7 +4532,16 @@
             "s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "builtin_func",
+        "condition",
+        "branch",
+        "loop_count"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q378",
@@ -3722,7 +4571,15 @@
             "m"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "expression",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q379",
@@ -3752,7 +4609,15 @@
             "n"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "datatype",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q381",
@@ -3784,14 +4649,20 @@
             "60<=s"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "condition",
+        "branch"
+      ],
+      "difficulty": 1
     },
     {
       "id": "q385",
       "folder": "385",
       "title": "385 · 孙子算经",
       "knowledge": "初值，运算符，累加器",
-      "description": "中国古代经典数学著作《孙子算经》记录了这样一个问题：“今有物不知其数，三三数之剩二（除以3余2），五五数之剩三（除以5余3），问物几何？”现要统计一下，1000以内满足条件的所有整数。\n\ns=①",
+      "description": "中国古代经典数学著作《孙子算经》记录了这样一个问题：“今有物不知其数，三三数之剩二（除以3余2），五五数之剩三（除以5余3），问物几何？”现要统计一下，1000以内满足条件的所有整数。\n\ns=____",
       "template": "s=①\nfor i in range(1001):\n    if i%3==2 ② i%5==3:\n        s=③\nprint(s,\"个\")\n        \n    \n",
       "file_name": "孙子算经.py",
       "images": [],
@@ -3814,7 +4685,16 @@
             "s+1"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "operator",
+        "branch",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     },
     {
       "id": "q394",
@@ -3850,7 +4730,16 @@
             "ans"
           ]
         }
-      ]
+      ],
+      "knowledge_points": [
+        "io",
+        "variable",
+        "condition",
+        "branch",
+        "loop_count",
+        "accumulator"
+      ],
+      "difficulty": 2
     }
   ]
 }

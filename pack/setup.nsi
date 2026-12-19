@@ -1,5 +1,5 @@
 ﻿; ============================================================
-; AI Teaching Platform V6.2.2 Setup Script (NSIS)
+; AI Teaching Platform V6.4.1 Setup Script (NSIS)
 ; Copyright (c) 2026 YINJUN
 ; ============================================================
 
@@ -13,7 +13,7 @@ Var NEWENV   ; 1 = deploy\.env 由本次安装新建（否则保留已有配置�
 
 ; ==================== Product Information ====================
 !define PRODUCT_NAME "AI Teaching Platform"
-!define PRODUCT_VERSION "6.2.2"
+!define PRODUCT_VERSION "6.4.1"
 !define PRODUCT_PUBLISHER "YINJUN"
 !define PRODUCT_WEB_SITE ""   ; 无公开官网，留空（卸载/属性页网址空白）
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
@@ -21,7 +21,7 @@ Var NEWENV   ; 1 = deploy\.env 由本次安装新建（否则保留已有配置�
 
 ; ==================== Setup Information ====================
 Name "${PRODUCT_NAME} V${PRODUCT_VERSION}"
-OutFile "AI-Teaching-Platform-V6.2.2-Setup.exe"
+OutFile "AI-Teaching-Platform-V6.4.1-Setup.exe"
 InstallDir "C:\AITP"
 InstallDirRegKey HKLM "Software\${PRODUCT_NAME}" "Install_Dir"
 RequestExecutionLevel admin
@@ -39,7 +39,7 @@ VIAddVersionKey "FileVersion" "${PRODUCT_VERSION}.0"
 VIAddVersionKey "CompanyName" "${PRODUCT_PUBLISHER}"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 ${PRODUCT_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Setup Program"
-VIAddVersionKey "OriginalFilename" "AI-Teaching-Platform-V6.2.2-Setup.exe"
+VIAddVersionKey "OriginalFilename" "AI-Teaching-Platform-V6.4.1-Setup.exe"
 
 ; ==================== Icon Settings ====================
 Icon "icon.ico"
@@ -404,6 +404,7 @@ Section "Register as Windows Service (Auto-start)" SecService
   ; __file__ 硬编码派生，不读环境变量，死配置已移除。NSSM 日志轮转（5MB）
   nsExec::ExecToLog '"$INSTDIR\nssm.exe" set AI-Teaching-Backend AppRotateFiles 1'
   nsExec::ExecToLog '"$INSTDIR\nssm.exe" set AI-Teaching-Backend AppRotateBytes 5242880'
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set AI-Teaching-Backend AppRotateOnline 1'
   ; 终审修复：显式崩溃自动重启（AppExit Default Restart + 5 秒延迟）——
   ; WINDOWS_DEPLOY.md 承诺"崩溃自动重启"，原配置依赖 NSSM 默认行为
   nsExec::ExecToLog '"$INSTDIR\nssm.exe" set AI-Teaching-Backend AppExit Default Restart'

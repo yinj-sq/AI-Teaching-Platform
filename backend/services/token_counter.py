@@ -21,6 +21,11 @@ PRICING: Dict[str, tuple[float, float]] = {
     "claude-haiku-4-5":   (0.001, 0.005),
     "gemini-2.5-pro":     (0.00125, 0.005),
     "gemini-2.5-flash":   (0.0003, 0.0025),
+    # 2026 官方 Gemini 3 系列（USD/1K tokens，粗略估值；以官方定价页为准）
+    "gemini-3.1-pro-preview": (0.002, 0.012),
+    "gemini-3.5-flash":       (0.0015, 0.009),
+    "gemini-3-flash-preview": (0.0005, 0.003),
+    "gemini-3.1-flash-image": (0.0005, 0.003),
     "deepseek-flash":     (0.00028, 0.00113),
     "deepseek-v4-pro":    (0.00127, 0.0038),
     "deepseek-chat":      (0.00027, 0.0011),

@@ -1033,6 +1033,7 @@ async def run_code(request: Request, _=Depends(get_current_admin)):
         raise HTTPException(400, "标准输入过长（最大 65536 字符）")
 
     timeout = getattr(settings, "CODE_RUN_TIMEOUT", 10) or 10
+    want_flow = body.get("flowchart") is True
 
     # 沙箱执行是同步阻塞调用，async 端点内转线程池执行避免阻塞事件循环。
     # 终审修复：改调 run_code_isolated（统一沙箱入口）——原 run_code_sandbox
@@ -1044,9 +1045,18 @@ async def run_code(request: Request, _=Depends(get_current_admin)):
     # 教师试运行阻塞等待子进程期间会挤占业务线程。
     from utils_sandbox import _SANDBOX_EXECUTOR
     loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(
-        _SANDBOX_EXECUTOR,
-        lambda: run_code_isolated(code, stdin_text=stdin_text, timeout=timeout, prefix="admin_run_"))
+    def _run():
+        res = run_code_isolated(
+            code, stdin_text=stdin_text, timeout=timeout, prefix="admin_run_", trace=want_flow
+        )
+        flow = None
+        if want_flow:
+            from services.python_flowchart import build_flowchart
+            flow = build_flowchart(code)
+        return res, flow
+
+    result, flow = await loop.run_in_executor(
+        _SANDBOX_EXECUTOR, _run)
     out = {
         "stdout": result["stdout"],
         "stderr": result["stderr"] if not result["timed_out"] else f"执行超时（{timeout} 秒），程序可能包含无限循环或耗时过长",
@@ -1054,6 +1064,11 @@ async def run_code(request: Request, _=Depends(get_current_admin)):
     }
     if result["timed_out"]:
         out["returncode"] = -1
+    if want_flow:
+        out["flowchart"] = flow
+        tr = result.get("trace")
+        out["trace"] = tr if isinstance(tr, list) else []
+        out["trace_truncated"] = bool(result.get("trace_truncated", False))
     return out
 
 

@@ -1,21 +1,33 @@
-MIT License
+AI Teaching Platform 授权协议（Non-Commercial）
+============================================
 
 Copyright (c) 2026 YINJUN
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+一、代码授权（Non-Commercial License）
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. 非商业使用授权：教师与学生可免费安装、使用本软件及其源代码，
+   用于课堂教学、学习、作业练习与评测等非商业教学用途，并可
+   为教学需要进行修改。
+2. 商业使用限制：未经权利人 YINJUN 事先书面许可，任何个人或组织
+   不得将本软件整体或部分用于商业用途，包括但不限于：销售、出租、
+   转让、商业性托管或 SaaS 化运营、收费培训服务，以及将本软件
+   集成于商业产品中分发。
+3. 再分发要求：再分发本软件（含修改版本）时，必须保留本协议全文
+   与本版权声明。
+4. 商业授权联系：188878477@qq.com
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+二、文档授权（CC BY-NC 4.0）
+
+本项目的文档（docs/ 目录、README 等文字与说明材料）采用知识共享
+署名-非商业性使用 4.0 国际许可协议（CC BY-NC 4.0）授权，署名：
+YINJUN。
+协议全文：https://creativecommons.org/licenses/by-nc/4.0/legalcode.zh-hans
+
+三、免责声明
+
+本软件按"现状"提供，不附带任何明示或默示的担保。在任何情况下，
+权利人均不对因使用本软件造成的任何损失承担责任。
+
+四、第三方组件
+
+本软件包含的第三方开源组件遵循其各自的许可证。

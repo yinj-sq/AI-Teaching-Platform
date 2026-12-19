@@ -55,7 +55,7 @@ SUPPORTED_API_FORMATS = tuple(dict.fromkeys(
 LEGACY_VIDEO_FORMATS = ("openai", "agnes_video", "")
 
 _MAX_JSON = 20 * 1024 * 1024
-_ASPECTS = {"1:1": 1.0, "16:9": 16 / 9, "9:16": 9 / 16, "4:3": 4 / 3, "3:4": 3 / 4, "3:2": 1.5, "2:3": 2 / 3}
+_ASPECTS = {"1:1": 1.0, "16:9": 16 / 9, "9:16": 9 / 16, "4:3": 4 / 3, "3:4": 3 / 4, "3:2": 1.5, "2:3": 2 / 3, "5:4": 1.25, "4:5": 0.8, "21:9": 21 / 9}
 
 
 def infer_media_format(model_id: str, model_type: str) -> str | None:
@@ -95,7 +95,8 @@ def infer_media_format(model_id: str, model_type: str) -> str | None:
         # V5.3：Gemini 图像模型（含 Nano Banana）经聚合站几乎只支持经
         # /chat/completions 出图，同步默认推断 chat_image 最安全；
         # gemini_image（Google 官方 generateContent 直连）保留为管理员手动选择。
-        if ("gemini" in mid and "image" in mid) or "banana" in mid:
+        if (("gemini" in mid and "image" in mid) or "banana" in mid
+                or mid.startswith("nano-banana")):
             return "chat_image"
         if "agnes" in mid:
             return "agnes_image"
@@ -372,6 +373,69 @@ def _extract_images_from_chat(data: dict) -> list[dict]:
     return result
 
 
+def _gemini_image_size(model: str, size: str) -> str | None:
+    """Gemini 3 图像模型（Nano Banana 2 / Pro）的 imageSize 档位。
+
+    官方 imageConfig.imageSize 取值 512 / 1K / 2K / 4K（大写 K）；
+    gemini-3-pro-image 不支持 512。旧版 gemini-2.5-flash-image 不传该字段。
+    """
+    mid = (model or "").lower()
+    if not (mid.startswith("gemini-3") or "nano-banana" in mid):
+        return None
+    w, h = _parse_size(size)
+    m = max(w, h)
+    if m <= 768:
+        tier = "512"
+    elif m <= 1536:
+        tier = "1K"
+    elif m <= 2560:
+        tier = "2K"
+    else:
+        tier = "4K"
+    if "pro-image" in mid and tier == "512":
+        tier = "1K"
+    return tier
+
+
+async def _fetch_gemini_ref_inline(client, url: str) -> dict:
+    """下载公网参考图并以 inline_data 传给 Gemini（file_data 只接受 Google File URI）。"""
+    from routers.proxy_common import _validate_and_pin_public_http_url
+    try:
+        pinned, pin_ip = await asyncio.to_thread(_validate_and_pin_public_http_url, url)
+        u = httpx.URL(pinned)
+        req = client.build_request(
+            "GET", str(u.copy_with(host=pin_ip)),
+            headers={"Host": u.host or ""},
+            extensions={"sni_hostname": u.host} if u.scheme == "https" else None,
+        )
+        resp = await client.send(req, stream=True)
+        try:
+            if resp.status_code >= 400:
+                raise HTTPException(400, "参考图片下载失败，请改用上传/网盘图片")
+            cl = resp.headers.get("content-length")
+            if cl and cl.isdigit() and int(cl) > 10 * 1024 * 1024:
+                raise HTTPException(400, "参考图片超过 10MB 上限")
+            ct = (resp.headers.get("content-type") or "image/png").split(";")[0].strip().lower()
+            if not ct.startswith("image/"):
+                raise HTTPException(400, "参考图片 URL 返回的不是图片")
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in resp.aiter_bytes():
+                total += len(chunk)
+                if total > 10 * 1024 * 1024:
+                    raise HTTPException(400, "参考图片超过 10MB 上限")
+                chunks.append(chunk)
+            if not chunks:
+                raise HTTPException(400, "参考图片内容为空")
+            return {"mime_type": ct, "data": base64.b64encode(b"".join(chunks)).decode()}
+        finally:
+            await resp.aclose()
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(400, "参考图片下载失败，请改用上传/网盘图片")
+
+
 async def generate_image(fmt: str, client, base: str, images_url: str, headers: dict,
                          body: dict, chat_url: str, create_url: str | None = None) -> dict:
     """按协议生成图片并返回 OpenAI 同构结果（data[].url | data[].b64_json）。
@@ -463,19 +527,29 @@ async def generate_image(fmt: str, client, base: str, images_url: str, headers: 
         url = create_url or f"{root}/v1beta/models/{quote(model, safe='')}:generateContent"
         parts: list = []
         if ref_image:
-            # V5.3 迭代：图生图——data URL 走 inline_data，http(s) 走 file_data
+            # 图生图：data URL → inline_data；Google File API/GCS URI → file_data；
+            # 其他公网 http(s) 参考图由服务端安全下载后转 inline_data（file_data
+            # 的 fileUri 只接受 Google File API / GCS，不支持任意公网 URL）。
             _du = _parse_data_url(ref_image)
             if _du:
                 parts.append({"inline_data": {"mime_type": _du[1], "data": base64.b64encode(_du[0]).decode()}})
-            elif ref_image.startswith(("http://", "https://")):
+            elif ref_image.startswith("gs://") or (
+                    _is_host(ref_image, "googleapis.com") and "/files/" in (urlparse(ref_image).path or "")):
                 parts.append({"file_data": {"mime_type": "image/png", "file_uri": ref_image}})
+            elif ref_image.startswith(("http://", "https://")):
+                _inline = await _fetch_gemini_ref_inline(client, ref_image)
+                parts.append({"inline_data": _inline})
             else:
-                raise HTTPException(400, "参考图片仅支持 http(s) URL 或 data URL")
+                raise HTTPException(400, "参考图片仅支持 http(s) URL、Google File URI 或 data URL")
         parts.append({"text": prompt})
+        _img_cfg: dict = {"aspectRatio": aspect_of(size)}
+        _img_size = _gemini_image_size(model, size)
+        if _img_size:
+            _img_cfg["imageSize"] = _img_size
         payload = {
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {"responseModalities": ["TEXT", "IMAGE"],
-                                 "imageConfig": {"aspectRatio": aspect_of(size)}},
+                                 "imageConfig": _img_cfg},
         }
         results = []
         for _ in range(n):
@@ -748,8 +822,22 @@ async def create_video(fmt: str, client, base: str, headers: dict, body: dict,
         url = create_url or f"{root}/v1beta/models/{quote(model, safe='')}:predictLongRunning"
         inst = {"prompt": prompt}
         if image:
-            inst["image"] = {"imageUri": image}
-        params = {"aspectRatio": aspect if aspect in ("16:9", "9:16") else "16:9"}
+            _img_du = _parse_data_url(image)
+            if _img_du:
+                # Veo 3.1 原生接口内联图片字段（bytesBase64Encoded + mimeType）
+                inst["image"] = {"bytesBase64Encoded": base64.b64encode(_img_du[0]).decode(),
+                                 "mimeType": _img_du[1]}
+            else:
+                inst["image"] = {"imageUri": image}
+        _v_res = "1080p" if res == "1080p" else "720p"
+        _v_dur = 8 if _v_res == "1080p" else min((4, 6, 8), key=lambda x: abs(x - dur))
+        params = {
+            "aspectRatio": aspect if aspect in ("16:9", "9:16") else "16:9",
+            "resolution": _v_res,
+            "durationSeconds": _v_dur,
+        }
+        if "veo-3" in model.lower():
+            params["generateAudio"] = True
         if neg:
             params["negativePrompt"] = neg
         st, data, text = await request_json(client, "POST", url, _gemini_headers(url, headers),

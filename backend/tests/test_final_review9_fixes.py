@@ -285,8 +285,9 @@ def test_setup_nsi_uninstall_readme():
     assert ok
 
 
-def test_license_unified_mit():
-    """P2（权利人裁定）：根 LICENSE 与 pack/LICENSE 统一为 MIT——安装器
+def test_license_unified_noncommercial():
+    """P2（权利人裁定，2026-12-19 更新）：根 LICENSE 与 pack/LICENSE 统一为
+    Non-Commercial 授权（代码）+ CC BY-NC 4.0（文档）——安装器
     （MUI_PAGE_LICENSE + File）展示/安装的即 pack/LICENSE，两份文本必须一致；
     前端页脚（app.js + index.html 静态回退）不再声明"仅供个人学习使用"。"""
     root_lic = _read("LICENSE")
@@ -294,8 +295,11 @@ def test_license_unified_mit():
     ok = pack_lic.strip() == root_lic.strip()
     _check("pack/LICENSE 与根 LICENSE 文本一致", ok)
     assert ok
-    ok = "MIT License" in pack_lic
-    _check("pack/LICENSE 为 MIT 协议", ok)
+    ok = "Non-Commercial" in pack_lic and "CC BY-NC 4.0" in pack_lic
+    _check("pack/LICENSE 为 Non-Commercial + CC BY-NC 4.0 授权文本", ok)
+    assert ok
+    ok = "188878477@qq.com" in pack_lic
+    _check("pack/LICENSE 含权利人联系邮箱", ok)
     assert ok
     js = _read("frontend/app.js")
     html = _read("frontend/index.html")
@@ -303,7 +307,7 @@ def test_license_unified_mit():
     _check("前端页脚已移除个人学习/商用限制声明", ok)
     assert ok
     guide = _read("pack/打包指南.txt")
-    ok = "MIT 许可协议文件" in guide and "非商用" not in guide
+    ok = "Non-Commercial" in guide and "CC BY-NC 4.0" in guide
     _check("打包指南 LICENSE 描述已同步", ok)
     assert ok
 

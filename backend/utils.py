@@ -513,7 +513,7 @@ UPSTREAM_USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
 
 
 VERSION_PREFIXES = ("/v1", "/v2", "/v3", "/v4", "/api/paas/v4", "/api/v3",
-                    "/compatible-mode/v1", "/anthropic")
+                    "/compatible-mode/v1", "/anthropic", "/v1beta/openai")
 # 兼容旧名（V5.3 起公开导出为 VERSION_PREFIXES；proxy_common 已改为直接导入）
 _VERSION_PREFIXES = VERSION_PREFIXES
 
@@ -630,6 +630,10 @@ def resolve_chat_url(raw_url: str, api_format: str = "openai") -> str:
     - Agnes(国内站):   https://api.agnes-ai.cn/v1        → /v1/chat/completions（/v1/messages 同源）
     - Agnes(国际站):   https://apihub.agnes-ai.com/v1    → /v1/chat/completions
     - Responses API:  https://token.sensenova.cn/v1       → /v1/responses（api_format=openai_responses）
+    - Gemini(OpenAI): https://generativelanguage.googleapis.com/v1beta/openai
+                                                          → /v1beta/openai/chat/completions
+      （只填 https://generativelanguage.googleapis.com 或 .../v1beta 时自动补全
+       /v1beta/openai/chat/completions，避免出现 /v1beta/openai/v1/... 错误路径）
 
     规则：
     - 如果 raw_url 已包含已知端点后缀（含 /responses），直接返回（V5.3：统一
@@ -641,6 +645,18 @@ def resolve_chat_url(raw_url: str, api_format: str = "openai") -> str:
     raw_url = raw_url.rstrip("/")
     if detect_endpoint_protocol(raw_url) is not None:
         return raw_url
+
+    # V6.3.1 Gemini 校对：官方仅提供 OpenAI 兼容入口 /v1beta/openai，
+    # 管理员常只填根地址或 /v1beta；自动补全为 /v1beta/openai/chat/completions。
+    _parsed = urlparse(raw_url)
+    _g_host = (_parsed.hostname or "").lower()
+    _g_path = (_parsed.path or "").rstrip("/")
+    if (_g_host == "generativelanguage.googleapis.com" and not _parsed.query
+            and api_format not in ("anthropic", "openai_responses")):
+        if _g_path == "":
+            return f"{raw_url}/v1beta/openai/chat/completions"
+        if _g_path == "/v1beta":
+            return f"{raw_url}/openai/chat/completions"
 
     if api_format == "openai_responses":
         if raw_url.endswith("/anthropic"):

@@ -1,0 +1,267 @@
+{
+  "version": 1,
+  "updated": "2026-12-15",
+  "title": "Python 编程基础知识点图谱",
+  "description": "面向中学/中职 Python 入门教学的知识点与先修关系。题目难度按代码结构复杂度（分支/循环/函数/列表操作等）综合评定分为基础/进阶/挑战三层；知识点 difficulty 表示该知识点本身的学习阶段与先修参考，二者不要求一一相等。",
+  "difficulty_labels": {
+    "1": {
+      "label": "基础",
+      "stars": "★☆☆",
+      "color": "#16a34a",
+      "description": "掌握基本输入输出、变量、运算与表达式"
+    },
+    "2": {
+      "label": "进阶",
+      "stars": "★★☆",
+      "color": "#d97706",
+      "description": "能综合运用分支、循环、累加器与列表"
+    },
+    "3": {
+      "label": "挑战",
+      "stars": "★★★",
+      "color": "#dc2626",
+      "description": "涉及函数/递归、循环中断或较复杂的综合算法"
+    }
+  },
+  "nodes": [
+    {
+      "id": "io",
+      "name": "输入与输出",
+      "category": "基础语法",
+      "difficulty": 1,
+      "description": "使用 input() 读取输入、print() 输出结果，理解输入输出的顺序与格式。",
+      "prerequisites": []
+    },
+    {
+      "id": "variable",
+      "name": "变量与赋值",
+      "category": "基础语法",
+      "difficulty": 1,
+      "description": "变量命名、赋值与初值设置，理解变量值在执行过程中会变化。",
+      "prerequisites": []
+    },
+    {
+      "id": "datatype",
+      "name": "数据类型与转换",
+      "category": "基础语法",
+      "difficulty": 1,
+      "description": "整数、浮点数、字符串等类型及 int()/float()/str() 类型转换。",
+      "prerequisites": [
+        "variable"
+      ]
+    },
+    {
+      "id": "operator",
+      "name": "运算符",
+      "category": "基础语法",
+      "difficulty": 1,
+      "description": "算术运算符（+ - * / // % **）及其优先级。",
+      "prerequisites": [
+        "variable"
+      ]
+    },
+    {
+      "id": "expression",
+      "name": "表达式求值",
+      "category": "基础语法",
+      "difficulty": 1,
+      "description": "由变量、常量、运算符和函数调用组成的表达式，理解 Python 运算优先级。",
+      "prerequisites": [
+        "variable",
+        "operator",
+        "datatype"
+      ]
+    },
+    {
+      "id": "builtin_func",
+      "name": "常用内置函数",
+      "category": "基础语法",
+      "difficulty": 1,
+      "description": "round()、随机数等常用内置函数与模块的调用方式。",
+      "prerequisites": [
+        "expression"
+      ]
+    },
+    {
+      "id": "condition",
+      "name": "条件与关系表达式",
+      "category": "流程控制",
+      "difficulty": 2,
+      "description": "使用 > < >= <= == != 与 and/or/not 构造条件，理解条件真假。",
+      "prerequisites": [
+        "expression"
+      ]
+    },
+    {
+      "id": "branch",
+      "name": "分支结构",
+      "category": "流程控制",
+      "difficulty": 2,
+      "description": "if / elif / else 单分支、双分支与多分支结构。",
+      "prerequisites": [
+        "condition"
+      ]
+    },
+    {
+      "id": "loop_count",
+      "name": "计数循环与 range",
+      "category": "流程控制",
+      "difficulty": 2,
+      "description": "for 循环与 range() 的起止、步长和循环次数，以及遍历字符串/列表。",
+      "prerequisites": [
+        "variable",
+        "condition"
+      ]
+    },
+    {
+      "id": "loop_cond",
+      "name": "条件循环",
+      "category": "流程控制",
+      "difficulty": 2,
+      "description": "while 循环：根据条件反复执行，直到条件不成立。",
+      "prerequisites": [
+        "condition"
+      ]
+    },
+    {
+      "id": "loop_break",
+      "name": "循环中断",
+      "category": "流程控制",
+      "difficulty": 3,
+      "description": "break / continue 改变循环执行流程，理解嵌套循环中的跳转。",
+      "prerequisites": [
+        "loop_count",
+        "loop_cond",
+        "branch"
+      ]
+    },
+    {
+      "id": "accumulator",
+      "name": "累加器与累乘器",
+      "category": "算法基础",
+      "difficulty": 2,
+      "description": "在循环中用初值和累加/累乘语句汇总结果（求和、求积、计数）。",
+      "prerequisites": [
+        "variable",
+        "loop_count"
+      ]
+    },
+    {
+      "id": "list",
+      "name": "列表与遍历",
+      "category": "数据结构",
+      "difficulty": 2,
+      "description": "列表的创建、下标读取、遍历，以及 append()/sort()/reverse() 等操作。",
+      "prerequisites": [
+        "variable",
+        "loop_count"
+      ]
+    },
+    {
+      "id": "function",
+      "name": "自定义函数",
+      "category": "函数与复用",
+      "difficulty": 3,
+      "description": "def 定义函数、参数传递、return 返回结果，以及递归函数的基本思想。",
+      "prerequisites": [
+        "variable",
+        "branch",
+        "loop_count"
+      ]
+    }
+  ],
+  "tag_mapping": {
+    "输入函数": [
+      "io"
+    ],
+    "输出函数": [
+      "io"
+    ],
+    "变量": [
+      "variable"
+    ],
+    "初值": [
+      "variable"
+    ],
+    "赋值语句": [
+      "variable"
+    ],
+    "转换函数": [
+      "datatype"
+    ],
+    "代入函数": [
+      "function"
+    ],
+    "round函数": [
+      "builtin_func"
+    ],
+    "随机函数": [
+      "builtin_func"
+    ],
+    "运算符": [
+      "operator"
+    ],
+    "算术运算符": [
+      "operator"
+    ],
+    "表达式": [
+      "expression"
+    ],
+    "条件表达式": [
+      "condition"
+    ],
+    "关系表达式": [
+      "condition"
+    ],
+    "分支结构--条件表达式": [
+      "condition",
+      "branch"
+    ],
+    "分支语句": [
+      "branch"
+    ],
+    "range函数": [
+      "loop_count"
+    ],
+    "计数循环": [
+      "loop_count"
+    ],
+    "计数循环语句": [
+      "loop_count"
+    ],
+    "计数循环的取值范围": [
+      "loop_count"
+    ],
+    "迭代对象": [
+      "loop_count"
+    ],
+    "计算循环迭代对象": [
+      "loop_count"
+    ],
+    "条件循环": [
+      "loop_cond"
+    ],
+    "中断循环": [
+      "loop_break"
+    ],
+    "累加器": [
+      "accumulator"
+    ],
+    "累乘器": [
+      "accumulator"
+    ],
+    "列表读取": [
+      "list"
+    ],
+    "自定义函数": [
+      "function"
+    ],
+    "自定义函数的返回结果": [
+      "function"
+    ],
+    "返回结果": [
+      "function"
+    ]
+  },
+  "difficulty_note": "题目难度由代码结构复杂度公式计算；知识点难度为图谱先修参考层级。"
+}

@@ -6,6 +6,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 from auth import get_current_student
 from utils_sandbox import run_code_isolated
+from services.python_flowchart import build_flowchart
 
 router = APIRouter(prefix="/student/notebook", tags=["student-notebook"])
 
@@ -174,13 +175,25 @@ async def notebook_run(body: dict, s: dict = Depends(get_current_student)):
     # 会把任意大小输入驻留内存并写入子进程管道，可拖垮后端内存
     if len(stdin_text) > 64 * 1024:
         raise HTTPException(400, "标准输入过长（上限 65536 字符）")
+    want_flow = body.get("flowchart") is True
     if not code.strip():
         return {"stdout": "", "stderr": "", "returncode": 0}
 
-    try:
-        compile(code, '<cell>', 'exec')
-    except SyntaxError as se:
-        return {"stdout": "", "stderr": f"{se.__class__.__name__}: {se}", "returncode": -1}
+    def _preflight():
+        try:
+            compile(code, '<cell>', 'exec')
+            return None, (build_flowchart(code) if want_flow else None)
+        except SyntaxError as se:
+            return se, (build_flowchart(code) if want_flow else None)
+
+    _se, _pre_flow = await asyncio.to_thread(_preflight)
+    if _se is not None:
+        out = {"stdout": "", "stderr": f"{_se.__class__.__name__}: {_se}", "returncode": -1}
+        if want_flow:
+            out["flowchart"] = _pre_flow
+            out["trace"] = []
+            out["trace_truncated"] = False
+        return out
 
     # 修复：沙箱执行限流（无限制时学生可并发刷沙箱进程消耗服务器资源）
     # 终审修复（P2）：check_sandbox_rate 含 MongoDB 原子计数往返
@@ -195,15 +208,26 @@ async def notebook_run(body: dict, s: dict = Depends(get_current_student)):
     # 终审修复（P1-9）：沙箱执行放入独立线程池——run_code_isolated 阻塞等待
     # 子进程（最长 timeout 秒），在事件循环上直接调用会冻结全部请求；走默认
     # 执行器则与 DB 往返共享线程，沙箱并发一高即拖垮全应用。_SANDBOX_EXECUTOR
-    # 在 utils_sandbox.py 模块级定义（8 线程独立池），此处局部导入避免与
+    # 在 utils_sandbox.py 模块级定义（默认 32 线程独立池，见 SANDBOX_MAX_WORKERS），此处局部导入避免与
     # 测试的 fake utils_sandbox 模块冲突（顶层 import 会因缺属性失败）。
-    from utils_sandbox import _SANDBOX_EXECUTOR
+    from utils_sandbox import _SANDBOX_EXECUTOR, try_enter_sandbox, leave_sandbox
     loop = asyncio.get_running_loop()
-    # V4.4.6：统一入口——配置 SANDBOX_URL 时由独立沙箱容器执行（OS 级隔离）
-    result = await loop.run_in_executor(
-        _SANDBOX_EXECUTOR,
-        lambda: run_code_isolated(code, stdin_text=stdin_text, timeout=timeout, prefix="cell_"),
-    )
+    _sid_key = str(s.get("id") or s.get("_id") or "")
+    if not try_enter_sandbox(_sid_key):
+        raise HTTPException(429, "已有代码正在运行，请等待完成后重试")
+
+    def _run():
+        # V4.4.6：统一入口——配置 SANDBOX_URL 时由独立沙箱容器执行（OS 级隔离）
+        res = run_code_isolated(
+            code, stdin_text=stdin_text, timeout=timeout, prefix="cell_", trace=want_flow
+        )
+        flow = build_flowchart(code) if want_flow else None
+        return res, flow
+
+    try:
+        result, flow = await loop.run_in_executor(_SANDBOX_EXECUTOR, _run)
+    finally:
+        leave_sandbox(_sid_key)
 
     # 提取沙箱注入的 matplotlib 图像（plt.show() → base64 PNG）
     import re as _re
@@ -223,6 +247,11 @@ async def notebook_run(body: dict, s: dict = Depends(get_current_student)):
         out["figure"] = f"data:image/png;base64,{_figure_b64}"
     if result["timed_out"]:
         out["returncode"] = -1
+    if want_flow:
+        out["flowchart"] = flow
+        tr = result.get("trace")
+        out["trace"] = tr if isinstance(tr, list) else []
+        out["trace_truncated"] = bool(result.get("trace_truncated", False))
     return out
 
 

@@ -43,19 +43,19 @@ def _reset():
 def test_version_strings_consistent():
     _reset()
     js = (PROJECT / "frontend" / "app.js").read_text(encoding="utf-8")
-    _check("前端 APP_VERSION = 6.2.2", "const APP_VERSION = '6.2.2';" in js)
+    _check("前端 APP_VERSION = 6.4.1", "const APP_VERSION = '6.4.1';" in js)
     main = (BACKEND / "main.py").read_text(encoding="utf-8")
-    _check("后端 FastAPI version=\"6.2.2\"", 'version="6.2.2"' in main)
+    _check("后端 FastAPI version=\"6.4.1\"", 'version="6.4.1"' in main)
     nsi = (PROJECT / "pack" / "setup.nsi").read_text(encoding="utf-8")
-    _check("NSIS PRODUCT_VERSION = 6.2.2", '!define PRODUCT_VERSION "6.2.2"' in nsi)
-    _check("NSIS 输出文件为 V6.2.2", 'OutFile "AI-Teaching-Platform-V6.2.2-Setup.exe"' in nsi)
+    _check("NSIS PRODUCT_VERSION = 6.4.1", '!define PRODUCT_VERSION "6.4.1"' in nsi)
+    _check("NSIS 输出文件为 V6.4.1", 'OutFile "AI-Teaching-Platform-V6.4.1-Setup.exe"' in nsi)
     _check("NSIS 4 段版本约定注释存在（防误改回 4 段）", "切勿把 PRODUCT_VERSION 改成" in nsi)
     html = (PROJECT / "frontend" / "index.html").read_text(encoding="utf-8")
-    _check("静态资源戳 20261214a 全量（app.js + style.css）",
-           "app.js?v=20261214a" in html and "style.css?v=20261214a" in html)
+    _check("静态资源戳 20261215e 全量（app.js + style.css）",
+           "app.js?v=20261215e" in html and "style.css?v=20261215e" in html)
     bat = (PROJECT / "start.bat").read_bytes()
-    _check("start.bat 标题 V6.2.2 且纯 ASCII",
-           b"V6.2.2" in bat and all(b < 128 for b in bat))
+    _check("start.bat 标题 V6.4.1 且纯 ASCII",
+           b"V6.4.1" in bat and all(b < 128 for b in bat))
     assert _failed == 0
 
 

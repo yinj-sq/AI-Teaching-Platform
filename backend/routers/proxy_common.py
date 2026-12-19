@@ -139,15 +139,15 @@ GENERATED_MEDIA_MAX_AGE_HOURS = 2
 
 
 def _is_forbidden_ip(ip: str) -> bool:
-    addr = ipaddress.ip_address(ip)
-    return (
-        addr.is_private
-        or addr.is_loopback
-        or addr.is_link_local
-        or addr.is_multicast
-        or addr.is_reserved
-        or addr.is_unspecified
-    )
+    # V6.3 安全审查：仅允许全球可路由公网地址；is_private 不覆盖 100.64.0.0/10
+    # （运营商级 NAT，含阿里云元数据 100.100.100.200）等特殊网段，改为
+    # not is_global 兜底并显式拒绝 CGNAT。
+    addr = ipaddress.ip_address(str(ip).split("%")[0])
+    if not addr.is_global:
+        return True
+    if addr.version == 4 and addr in ipaddress.ip_network("100.64.0.0/10"):
+        return True
+    return False
 
 
 # 终审十八批（P2）：上游 URL 的 DNS 解析缓存（host → (monotonic, ips)），
@@ -209,7 +209,8 @@ def _validate_upstream_url(raw_url: str) -> str:
             a = ipaddress.ip_address(ip.split("%")[0])  # 去 IPv6 zone id
         except ValueError:
             continue
-        if a.is_loopback or a.is_link_local or a.is_multicast or a.is_reserved or a.is_unspecified:
+        if (a.is_loopback or a.is_link_local or a.is_multicast or a.is_reserved
+                or a.is_unspecified or (a.version == 4 and a in ipaddress.ip_network("100.64.0.0/10"))):
             raise HTTPException(400, "不允许访问本机/链路本地/云元数据地址")
     return raw_url
 

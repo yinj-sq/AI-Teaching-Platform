@@ -184,7 +184,7 @@ async def lifespan(app: FastAPI):
 # 影响（测试依赖该方法而非 URL）。
 _is_production = settings.ENV == "production"
 app = FastAPI(
-    title="多模型 AI 聚合教学平台", version="6.2.2", lifespan=lifespan,
+    title="多模型 AI 聚合教学平台", version="6.4.1", lifespan=lifespan,
     docs_url=None if _is_production else "/docs",
     redoc_url=None if _is_production else "/redoc",
     openapi_url=None if _is_production else "/openapi.json",
@@ -252,10 +252,34 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 class _JsonBodyLimitMiddleware:
     """请求体大小限制（纯 ASGI 实现）。
 
-    包装 receive：流式预读计数，超限直接 413（并补 CORS 头）；未超限把完整
-    body 一次交付下游，等价原 _body 缓存语义但不依赖私有属性。仅作用于
-    admin/student 前缀的 application/json 请求；multipart/OPTIONS 放行。
+    V6.3 安全审查修复：原中间件仅对 Content-Type 为 application/json 的
+    /admin、/student 请求限流，攻击者可用 text/plain 向 /admin/login、
+    /student/login 发送超大包绕过中间件（退避依赖 await request.body()
+    全量读入内存 → 未认证 OOM）。现改为按路径对所有 /admin/、/student/
+    请求（除 OPTIONS）限制，与 Content-Type 无关；登录端点收紧到 64KB，
+    大文件上传端点按其路由上限单独设定并走流式（不预读缓存）。
     """
+
+    # 精确路径上限（字节）。含 multipart 开销余量。
+    _EXACT_LIMITS = {
+        "/admin/login": 64 * 1024,
+        "/student/login": 64 * 1024,
+        "/admin/assignments/import": 310 * 1024 * 1024,       # 路由上限 300MB zip
+        "/admin/assignments/upload-attachment": 25 * 1024 * 1024,  # 20MB + 开销
+        "/admin/workspace/teacher-upload": 25 * 1024 * 1024,   # 20MB + 开销
+        "/admin/students/import": 25 * 1024 * 1024,            # 20MB + 开销
+        "/admin/content-filter/upload": 10 * 1024 * 1024,      # 5MB + 开销
+        "/student/workspace/upload": 60 * 1024 * 1024,         # 50MB + 开销
+    }
+    # 大文件上传不经过中间件整包预读（避免 20~300MB 全量缓存进内存，
+    # 路由内部按 1MB 分块限长流式写入磁盘；这里仅做 Content-Length 快速拒绝）。
+    _STREAM_PATHS = frozenset({
+        "/admin/assignments/import",
+        "/admin/assignments/upload-attachment",
+        "/admin/workspace/teacher-upload",
+        "/admin/students/import",
+        "/student/workspace/upload",
+    })
 
     def __init__(self, app):
         self.app = app
@@ -287,23 +311,25 @@ class _JsonBodyLimitMiddleware:
             return
         path = scope.get("path", "")
         method = scope.get("method") or "GET"
+        if method == "OPTIONS":
+            await self.app(scope, receive, send)
+            return
         ctype = ""
         for k, v in scope.get("headers") or []:
             if k == b"content-type":
                 ctype = v.decode("latin-1").lower()
                 break
-        # V5.3 审查修复（P1）：multipart 上传限制——FastAPI 在鉴权依赖执行前就会
-        # 解析 request.form()，未认证客户端可向 /v1/audio/transcriptions 灌大文件
-        # 落临时盘（DoS）。在进入路由前按 30MB（后端 25MB + multipart 开销）拦截。
         is_audio_upload = path == "/v1/audio/transcriptions" and ctype.startswith("multipart/form-data")
-        # admin/student 前缀的 JSON 端点（multipart 上传等保持原行为）
-        is_admin_student_json = ((path.startswith("/admin/") or path.startswith("/student/"))
-                                 and ctype.startswith("application/json") and method != "OPTIONS")
-        if not (is_admin_student_json or is_audio_upload):
+        is_admin_student = path.startswith("/admin/") or path.startswith("/student/")
+        if not (is_admin_student or is_audio_upload):
             await self.app(scope, receive, send)
             return
+        stream_mode = False
         if is_audio_upload:
             limit = 30 * 1024 * 1024
+        elif path in self._EXACT_LIMITS:
+            limit = self._EXACT_LIMITS[path]
+            stream_mode = path in self._STREAM_PATHS
         else:
             # admin 10MB / student 5MB，与既有 _limit_body 依赖（student 5MB）一致
             limit = 10 * 1024 * 1024 if path.startswith("/admin/") else 5 * 1024 * 1024
@@ -314,9 +340,13 @@ class _JsonBodyLimitMiddleware:
                     if int(v) > limit:
                         return await self._send_413(scope, send, limit)
                 except ValueError:
-                    pass  # 非法 Content-Length：交由下方流式计数兜底
+                    pass  # 非法 Content-Length：交由下方流式计数/路由兜底
                 break
-        # 流式预读计数（超限直接 413）
+        if stream_mode or is_audio_upload:
+            # 大文件流式上传：不预读整包（路由内部有分块限长）
+            await self.app(scope, receive, send)
+            return
+        # 流式预读计数（超限直接 413；上限 ≤10MB，缓存安全）
         total = 0
         body_parts = []
         while True:
@@ -348,13 +378,12 @@ app.add_middleware(_JsonBodyLimitMiddleware)
 
 
 class _FrameProtectMiddleware:
-    """响应头中间件：给 text/html 响应补 X-Frame-Options: SAMEORIGIN。
+    """响应头中间件：安全响应头兜底（直跑 uvicorn / 不经 nginx 时）。
 
-    修复（P2）：直跑 uvicorn（不经过 nginx）时管理页面无帧保护——响应缺
-    X-Frame-Options/frame-ancestors 时页面可被第三方站点 iframe 嵌入做点击
-    劫持。nginx 层已配置该头，此处为直跑路径兜底。纯 ASGI 实现（与
-    _JsonBodyLimitMiddleware 同层）：仅对 text/html 响应附加，API 的 JSON
-    响应不涉及渲染，避免多余响应头；静态资源/WS 不受影响。
+    - text/html：补 X-Frame-Options: SAMEORIGIN（防点击劫持；nginx 层已有，
+      直跑路径此前缺失）
+    - 所有响应：补 X-Content-Type-Options: nosniff 与 Referrer-Policy
+      （V6.3 安全审查；已存在同名头时不重复添加）
     """
 
     def __init__(self, app):
@@ -368,13 +397,19 @@ class _FrameProtectMiddleware:
         async def wrapped_send(message):
             if message["type"] == "http.response.start":
                 headers = list(message.get("headers") or [])
+                names = set()
                 ctype = b""
                 for k, v in headers:
-                    if k == b"content-type":
+                    lk = k.lower()
+                    names.add(lk)
+                    if lk == b"content-type":
                         ctype = v
-                        break
-                if ctype.startswith(b"text/html"):
+                if ctype.startswith(b"text/html") and b"x-frame-options" not in names:
                     headers.append((b"x-frame-options", b"SAMEORIGIN"))
+                if b"x-content-type-options" not in names:
+                    headers.append((b"x-content-type-options", b"nosniff"))
+                if b"referrer-policy" not in names:
+                    headers.append((b"referrer-policy", b"strict-origin-when-cross-origin"))
                 message["headers"] = headers
             await send(message)
 

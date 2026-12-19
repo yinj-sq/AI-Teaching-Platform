@@ -1,16 +1,16 @@
 ============================================================
-AI Teaching Platform V6.2.2 打包与验收指南
+AI Teaching Platform V6.4.1 打包与验收指南
 Copyright (c) 2026 YINJUN
 ============================================================
 
 一、pack 目录文件清单
 
-setup.nsi             NSIS 安装脚本，PRODUCT_VERSION=6.2.2
+setup.nsi             NSIS 安装脚本，PRODUCT_VERSION=6.4.1
 install.bat           手动初始化依赖、配置与随机密钥
 install-service.bat   注册/重建 Windows 后端服务（管理员权限）
 uninstall-service.bat 停止并删除 Windows 服务（管理员权限）
 nssm.exe              服务管理器；沿用现有二进制，本轮未替换
-LICENSE               MIT 许可协议文件，与项目根 LICENSE 逐字一致
+LICENSE               授权协议文件（代码 Non-Commercial / 文档 CC BY-NC 4.0），与项目根 LICENSE 逐字一致
                       （安装器 MUI_PAGE_LICENSE 展示的就是这一份）
 icon.ico              安装程序及快捷方式图标
 welcome.bmp           欢迎页图片，164×314
@@ -27,8 +27,8 @@ header.bmp            安装页头图片，150×57
    这会在临时目录和随机 aitp_test_* 数据库上跑全量回归、e2e 和浏览器测试。
    需本机 MongoDB、pytest、Playwright、系统 Edge；不调用真实付费上游。
    不要在 C:\AITP 或生产库上跑破坏性验收脚本。
-3. 确认 backend/main.py、frontend/app.js、setup.nsi 版本均为 6.2.2；
-   frontend/index.html 的资源戳统一为 20261214a。
+3. 确认 backend/main.py、frontend/app.js、setup.nsi 版本均为 6.4.1；
+   frontend/index.html 的资源戳统一为 20261215e。
 4. 所有 .bat 必须保留 CRLF；含中文的 setup.nsi 保留 UTF-8 BOM。
    Unicode true 只选择 Unicode 安装器，不代替源文件的编码标记。
    回归测试拒绝 TAB/BEL 等意外控制字符，防 \timeout/\admin 被写坏。
@@ -41,8 +41,8 @@ header.bmp            安装页头图片，150×57
 安装 NSIS 3 后，在 pack 目录：
   makensis setup.nsi
 
-输出：AI-Teaching-Platform-V6.2.2-Setup.exe
-Windows 文件版本：6.2.2.0（PRODUCT_VERSION 只填三段，脚本拼接 .0）。
+输出：AI-Teaching-Platform-V6.4.1-Setup.exe
+Windows 文件版本：6.4.1.0（PRODUCT_VERSION 只填三段，脚本拼接 .0）。
 也可在 NSIS GUI 中选择 Compile NSIS Script。
 
 编译成功后记录 SHA-256；签名和投放到用户机器应另行审批。
@@ -106,7 +106,7 @@ Compose 挂载宿主 frontend，会遮蔽镜像内的构建期预压缩；需要
 
 七、交付清单
 
-- AI-Teaching-Platform-V6.2.2-Setup.exe（在干净工作树重新编译并记录校验值）
+- AI-Teaching-Platform-V6.4.1-Setup.exe（在干净工作树重新编译并记录校验值）
 - docs/WINDOWS_DEPLOY.md 与 docs/信创_DEPLOY.md
 - README.md 与 docs/屏蔽词字典(无过滤规则).txt
 - docs/屏蔽词字典模板.txt 与 docs/屏蔽词字典模板.json（安装包默认无屏蔽词，

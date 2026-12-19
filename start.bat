@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-title AI Teaching Platform V6.2.2
+title AI Teaching Platform V6.4.1
 REM NOTE: keep this file pure ASCII (no Chinese) so it parses identically
 REM under GBK and UTF-8 code pages.
 REM
@@ -18,7 +18,7 @@ if errorlevel 1 (
 )
 
 echo ============================================================
-echo   AI Teaching Platform V6.2.2 - Backend Launcher
+echo   AI Teaching Platform V6.4.1 - Backend Launcher
 echo ============================================================
 echo.
 

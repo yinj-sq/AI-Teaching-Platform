@@ -4,6 +4,7 @@ import re
 import httpx
 import logging
 from datetime import datetime
+from urllib.parse import urlparse
 from config import settings
 from utils import UPSTREAM_USER_AGENT
 
@@ -84,12 +85,12 @@ def _infer_provider(model_id: str) -> str:
     # 国外厂商
     if "agnes" in mid:
         return "Agnes"
+    if any(kw in mid for kw in ("gemini", "nano-banana", "imagen", "veo")):
+        return "Google"
     if any(kw in mid for kw in ("gpt", "o1-", "o3-", "o4-", "dall-e", "openai")):
         return "OpenAI"
     if "claude" in mid:
         return "Anthropic"
-    if "gemini" in mid:
-        return "Google"
     if any(kw in mid for kw in ("mistral", "pixtral")):
         return "Mistral"
     if "llama" in mid:
@@ -127,6 +128,12 @@ def _models_urls(base_url: str) -> list[str]:
     # 含 /responses 及带查询串的完整端点）
     from utils import strip_known_endpoint
     b = strip_known_endpoint(b)
+    # Gemini（V6.3.1）：OpenAI 兼容入口 /v1beta/openai → /models；
+    # 原生 /v1beta → 先试 /openai/models（Bearer），再退回原生 /models（x-goog-api-key）
+    if b.endswith("/v1beta/openai"):
+        return [f"{b}/models"]
+    if b.endswith("/v1beta"):
+        return [f"{b}/openai/models", f"{b}/models"]
     # 生成多个可能的 models URL（不同版本前缀）
     candidates = []
     # 如果 base 已经带有 /v1 等版本前缀
@@ -174,8 +181,14 @@ async def fetch_aggregator_models() -> list[dict]:
                                 # 网关按 UA 黑名单拦截库默认标识）
                                 headers={"User-Agent": UPSTREAM_USER_AGENT}) as client:
         for base_url in raw_urls:
+            _auth_sets = list(auth_header_sets)
+            _host = (urlparse(base_url).hostname or "").lower()
+            if _host == "generativelanguage.googleapis.com" or _host.endswith(".googleapis.com"):
+                # Gemini 原生 ListModels 只认 x-goog-api-key / ?key=（OpenAI 兼容层认 Bearer）
+                _auth_sets.append({**_profile, "x-goog-api-key": settings.MASTER_API_KEY,
+                                   "Accept": "application/json"})
             for url in _models_urls(base_url):
-                for headers in auth_header_sets:
+                for headers in _auth_sets:
                     try:
                         # 修复（P2）：/models 响应大小限制——改流式读取（原
                         # client.get 整份读入内存）。先按 Content-Length 预检
@@ -215,7 +228,7 @@ async def fetch_aggregator_models() -> list[dict]:
                         except Exception:
                             logger.warning("%s 返回非 JSON 内容（%.100s），跳过", url, raw[:100])
                             continue
-                        models = _parse_model_list(data)
+                        models = _parse_model_list(data, base_url=base_url)
                         if models:
                             logger.info("从 %s 同步到 %d 个模型", base_url, len(models))
                             return models
@@ -228,16 +241,30 @@ async def fetch_aggregator_models() -> list[dict]:
     return []
 
 
-def _parse_model_list(data: dict) -> list[dict]:
-    """解析 /v1/models 返回数据，提取模型列表。"""
+def _parse_model_list(data: dict, base_url: str = "") -> list[dict]:
+    """解析 /v1/models 返回数据，提取模型列表。
+
+    兼容 OpenAI 格式 {"data":[{id,...}]} 与 Gemini 原生 ListModels 格式
+    {"models":[{name:"models/gemini-...", displayName, supportedGenerationMethods}]}。
+    """
     models = []
     # V5.1.1：上游返回 JSON 数组/标量或 data 非列表时视为空列表（原 .get 抛
     # AttributeError → 同步接口 500，而非"跳过该上游、尝试下一个"）
-    items = data.get("data") if isinstance(data, dict) else None
+    items = None
+    if isinstance(data, dict):
+        if isinstance(data.get("data"), list):
+            items = data["data"]
+        elif isinstance(data.get("models"), list):
+            items = data["models"]
+    _from_google = (urlparse(base_url or "").hostname or "").lower() in (
+        "generativelanguage.googleapis.com",)
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
             continue
-        model_id = item.get("id", "")
+        raw_id = item.get("id") or item.get("name") or ""
+        model_id = str(raw_id).strip()
+        if model_id.startswith("models/"):
+            model_id = model_id[7:]
         if not model_id:
             continue
         mid_lower = model_id.lower()
@@ -269,6 +296,12 @@ def _parse_model_list(data: dict) -> list[dict]:
         if model_type in ("image", "video"):
             from services.media_adapters import infer_media_format
             api_format = infer_media_format(model_id, model_type) or "openai"
+            if _from_google:
+                # Google 官方直连：Gemini 图像走原生 generateContent，Veo 走原生 predictLongRunning
+                if model_type == "image" and ("gemini" in mid_lower or "nano-banana" in mid_lower or "image" in mid_lower):
+                    api_format = "gemini_image"
+                elif model_type == "video" and "veo" in mid_lower:
+                    api_format = "veo"
         elif model_type == "audio":
             # MiniMax 原生语音走专用协议（/v1/speech_to_text、/v1/t2a_v2）
             if provider == "MiniMax" and ("asr" in mid_lower or "speech_to_text" in mid_lower):
@@ -289,9 +322,12 @@ def _parse_model_list(data: dict) -> list[dict]:
             except (TypeError, ValueError):
                 max_tokens = None
             break
+        display_name = item.get("display_name") or item.get("displayName") or model_id
+        if not isinstance(display_name, str) or not display_name.strip():
+            display_name = model_id
         models.append({
             "model_id": model_id,
-            "model_name": model_id,
+            "model_name": display_name.strip(),
             "provider": provider,
             "model_type": model_type,
             "api_format": api_format,

@@ -27,7 +27,7 @@ if exist "backend\requirements.txt" (
 )
 
 echo ============================================================
-echo   AI Teaching Platform V6.2.2 - 安装脚本
+echo   AI Teaching Platform V6.4.1 - 安装脚本
 echo   Copyright (c) 2026 YINJUN
 echo ============================================================
 echo.

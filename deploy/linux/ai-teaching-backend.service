@@ -1,0 +1,33 @@
+# AI Teaching Platform 后端服务（systemd）
+# 由 deploy/linux/install.sh 安装到 /etc/systemd/system/ai-teaching-backend.service
+# 说明：
+#   - @INSTALL_DIR@ 由安装器替换为实际安装目录（默认 /opt/ai-teaching-platform）
+#   - 以专用系统用户 aitp 运行（安装器自动创建）；deploy/、data/、logs/、venv/ 属主为 aitp
+#   - # 注释必须单独占一行，不能写在命令后面
+#   - 调整进程数：sudo systemctl edit ai-teaching-backend
+#       [Service]
+#       Environment=COLLAB_MODE=multi
+#       Environment=WEB_CONCURRENCY=4
+#     （多进程需先关闭协作；协作开启 + multi 还需 Redis，见 docs/信创_DEPLOY.md）
+# marker: ai-teaching-platform-installer
+
+[Unit]
+Description=AI Teaching Platform Backend
+After=network.target mongod.service
+
+[Service]
+Type=simple
+User=aitp
+Group=aitp
+WorkingDirectory=@INSTALL_DIR@/backend
+ExecStart=@INSTALL_DIR@/venv/bin/gunicorn -c gunicorn_conf.py main:app
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+# 日志写入 @INSTALL_DIR@/logs/（app.log / access.log，5MB×5 自动轮转，见 gunicorn_conf.py）
+Environment=PATH=@INSTALL_DIR@/venv/bin:/usr/local/bin:/usr/bin:/bin
+# 协作默认关闭：单进程模式（无需 Redis）
+Environment=COLLAB_MODE=single
+
+[Install]
+WantedBy=multi-user.target

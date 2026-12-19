@@ -5,6 +5,19 @@
 set -e
 cd "$(dirname "$0")"
 
+# ── 参数解析（--no-start / --offline；可组合）──
+# V6.4.1 信创打包：--offline 用包内 wheels 目录离线装依赖（pip --no-index），
+# 跳过 pip 自升级；wheel 目录默认 payload/wheels（AITP_WHEELS_DIR 可覆盖）。
+NO_START=0
+OFFLINE=0
+for arg in "$@"; do
+  case "$arg" in
+    --no-start) NO_START=1 ;;
+    --offline)  OFFLINE=1 ;;
+    *) echo "!! 未知参数：$arg（支持 --no-start / --offline）" >&2; exit 1 ;;
+  esac
+done
+
 # V5.3 审查修复（P1）：必须使用 Python 3.11+——依赖（numpy/pandas 等）已要求
 # >=3.11，而麒麟/UOS 默认 python3 常见为 3.7/3.8，直接用会装依赖失败。
 PYTHON_BIN="${AITP_PYTHON:-}"
@@ -34,9 +47,19 @@ fi
 echo "==> Installing dependencies"
 # 审查 P2：pip 源可用 PIP_INDEX_URL 覆盖（非中国大陆网络环境默认清华镜像不可达）
 PIP_INDEX="${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
-pip install --upgrade pip -i "$PIP_INDEX"
-# 生产依赖清单：requirements-linux.txt 在 requirements.txt 基础上追加 gunicorn
-pip install -r backend/requirements-linux.txt -i "$PIP_INDEX"
+if [ "$OFFLINE" = "1" ]; then
+  # 离线模式：只用包内 wheels（不升级 pip，不访问网络）
+  WHEELS_DIR="${AITP_WHEELS_DIR:-payload/wheels}"
+  if [ ! -d "$WHEELS_DIR" ] || [ -z "$(find "$WHEELS_DIR" -maxdepth 1 -name '*.whl' -print -quit 2>/dev/null)" ]; then
+    echo "!! 离线模式需要 wheel 目录：$WHEELS_DIR（可用 AITP_WHEELS_DIR 指定）" >&2
+    exit 1
+  fi
+  pip install --no-index --find-links "$WHEELS_DIR" -r backend/requirements-linux.txt
+else
+  pip install --upgrade pip -i "$PIP_INDEX"
+  # 生产依赖清单：requirements-linux.txt 在 requirements.txt 基础上追加 gunicorn
+  pip install -r backend/requirements-linux.txt -i "$PIP_INDEX"
+fi
 
 mkdir -p deploy/certs
 if [ ! -f deploy/certs/README.md ]; then
@@ -81,7 +104,7 @@ mkdir -p data
 
 # V5.3 审查修复（P1）：--no-start 只初始化不启动——文档推荐用 systemd 常驻，
 # 原脚本 exec gunicorn 前台阻塞，按文档再启 systemd 会端口冲突
-if [ "${1:-}" = "--no-start" ]; then
+if [ "$NO_START" = "1" ]; then
   echo "==> 初始化完成（--no-start，未启动服务）。"
   echo "    生产环境请用 systemd 启动：sudo systemctl start ai-teaching-backend"
   exit 0

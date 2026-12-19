@@ -17,6 +17,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from auth import get_current_admin
 from cache import assignment_cache
 from database import get_db
+from services import python_bank_meta as bank_meta
+from services import python_practice as practice
 from utils import mime_type
 
 from .admin_assignments_common import (
@@ -36,15 +38,23 @@ def _new_aid(name: str) -> str:
 
 
 def _public_item(q: dict) -> dict:
+    meta = bank_meta.question_meta(q)
     return {
-        "id": q.get("id", ""),
-        "folder": q.get("folder", ""),
-        "title": q.get("title", ""),
-        "knowledge": q.get("knowledge", ""),
+        **meta,
         "blank_count": len(q.get("blanks") or []),
         "has_images": bool(q.get("images")),
         "has_tables": "| --- |" in (q.get("description") or ""),
     }
+
+
+def _to_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "on")
+    return False
 
 
 def default_scores(n: int) -> list[float]:
@@ -89,6 +99,44 @@ def list_bank(_=Depends(get_current_admin)):
     return {"meta": data.get("meta") or {}, "count": len(items), "items": items}
 
 
+@router.get("/analytics")
+def bank_analytics(class_id: str = "", days: int = 30, database=Depends(get_db),
+                   _=Depends(get_current_admin)):
+    """Python 题库学情分析：知识点掌握度、难度分层进度、错题最多题目与学生明细。
+
+    class_id 留空=全校；days=最近练习统计窗口（1~365，默认 30）。
+    """
+    class_id = str(class_id or "").strip()
+    if len(class_id) > 64:
+        raise HTTPException(400, "非法的班级 ID")
+    questions = _load_bank().get("questions") or []
+    return practice.get_teacher_analytics(database, questions, class_id=class_id, days=days)
+
+
+@router.get("/students/{sid}")
+def student_practice_detail(sid: str, database=Depends(get_db), _=Depends(get_current_admin)):
+    """教师查看单个学生的题库练习详情（掌握/错题/最近练习记录）。"""
+    try:
+        oid = ObjectId(sid)
+    except (InvalidId, TypeError):
+        raise HTTPException(400, "非法的学生 ID")
+    stu = database["students"].find_one({"_id": oid})
+    if not stu:
+        raise HTTPException(404, "学生不存在")
+    cls = database["classes"].find_one({"_id": stu.get("class_id")})
+    student = {
+        "id": str(stu["_id"]),
+        "student_id": stu.get("student_id", ""),
+        "student_no": stu.get("student_id", ""),
+        "name": stu.get("name", ""),
+        "class_id": str(stu.get("class_id") or ""),
+        "class_name": (cls or {}).get("class_name", ""),
+    }
+    questions = _load_bank().get("questions") or []
+    dash = practice.get_student_dashboard(database, student, questions)
+    return {"student": student, **dash}
+
+
 @router.post("/create-assignments")
 def create_from_bank(body: dict, database=Depends(get_db), _=Depends(get_current_admin)):
     """把选中的题库题目生成作业（可立即发布）。
@@ -102,7 +150,11 @@ def create_from_bank(body: dict, database=Depends(get_db), _=Depends(get_current
         raise HTTPException(400, "请至少选择一道题")
     if len(folders) > 100:
         raise HTTPException(400, "单次最多布置 100 道题")
-    folders = [str(f).strip() for f in folders if str(f).strip()]
+    folders = list(dict.fromkeys(str(f).strip() for f in folders if str(f).strip()))
+    if not folders:
+        raise HTTPException(400, "请至少选择一道题")
+    if len(folders) > 100:
+        raise HTTPException(400, "单次最多布置 100 道题")
     # V6.2.1：分值方案——默认按空数自动匹配（2空5/5、3空3/3/4、4空2.5×4、
     # 其它均分10），也支持统一每空或逐题逐空自定义。
     score_mode = str(body.get("score_mode") or ("uniform" if "score_per_blank" in body else "auto"))
@@ -117,8 +169,15 @@ def create_from_bank(body: dict, database=Depends(get_db), _=Depends(get_current
     if not isinstance(per_question, dict):
         per_question = {}
     global_scores = body.get("blank_scores")
-    publish = bool(body.get("publish"))
-    class_ids = body.get("class_ids") or []
+    publish = _to_bool(body.get("publish"))
+    class_ids_raw = body.get("class_ids")
+    if class_ids_raw is None:
+        class_ids_raw = []
+    if not isinstance(class_ids_raw, list):
+        raise HTTPException(400, "接收班级列表格式错误")
+    class_ids = list(dict.fromkeys(str(x).strip() for x in class_ids_raw if str(x).strip()))
+    if len(class_ids) > 200 or any(len(x) > 64 for x in class_ids):
+        raise HTTPException(400, "接收班级列表过大或格式错误")
     if publish and not class_ids:
         raise HTTPException(400, "立即发布需要先选择接收班级")
 
@@ -126,6 +185,9 @@ def create_from_bank(body: dict, database=Depends(get_db), _=Depends(get_current
     missing = [f for f in folders if f not in bank]
     if missing:
         raise HTTPException(400, "题库中不存在文件夹：" + "、".join(missing[:10]))
+    empty = [f for f in folders if not (bank[f].get("blanks") or [])]
+    if empty:
+        raise HTTPException(400, "以下题目没有可填空答案，无法布置为填空题：" + "、".join(empty[:10]))
 
     created, published, failures = [], 0, []
     for folder in folders:

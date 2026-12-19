@@ -14,6 +14,8 @@ import sys
 import subprocess
 import tempfile
 import shutil
+import json
+import stat
 import threading
 import time as _time
 from concurrent.futures import ThreadPoolExecutor as _ThreadPoolExecutor
@@ -94,15 +96,18 @@ _SANDBOX_STDIN_LIMIT_CHARS = 64 * 1024
 # 账户路径读取时按字节检查并删除超限文件。
 _OUTPUT_LIMIT_CHARS = 200_000
 _OUTPUT_LIMIT_BYTES = 200_000 * 4  # 字符上限 × UTF-8 最大 4 字节，足够宽松
+# 轨迹文件读取上限（字节）：防学生篡改/写入超大轨迹文件拖垮后端内存/磁盘
+_MAX_TRACE_BYTES = 2 * 1024 * 1024
 
 # ── 沙箱独立线程池（终审 P1-9）──
 # 沙箱执行是慢阻塞操作（等待子进程最长可达 timeout 秒）。若经
 # loop.run_in_executor(None, ...) 走默认执行器，会与全应用共享的
 # DB 往返等任务抢占线程——沙箱并发一高即可占满默认执行器、拖垮全部
-# 业务请求。独立 8 线程池隔离：即使沙箱全部占满也不影响业务线程。
+# 业务请求。独立 32 线程池隔离（可用 SANDBOX_MAX_WORKERS 调整，范围 4~64）：
+# 即使沙箱全部占满也不影响业务线程。
 # 注意：本模块为同步模块，无 asyncio 依赖，模块级创建线程池是安全的。
 _SANDBOX_EXECUTOR = _ThreadPoolExecutor(
-    max_workers=max(4, min(int(os.environ.get("SANDBOX_MAX_WORKERS", "16") or 16), 64)),
+    max_workers=max(4, min(int(os.environ.get("SANDBOX_MAX_WORKERS", "32") or 32), 64)),
     thread_name_prefix="sandbox")
 
 
@@ -869,11 +874,115 @@ def _set_resource_limits(timeout: int) -> None:
         pass
 
 
+def _load_flow_trace(tmp_dir):
+    """读取流程图运行轨迹（仅在 trace=True 时由 preamble 写入）。
+
+    安全加固：轨迹文件位于学生可写临时目录，可能被学生替换为 FIFO/符号链接/
+    超大文件。这里只接受普通文件（lstat + fstat 双重校验）、非阻塞打开、
+    最多读取 _MAX_TRACE_BYTES 字节，避免挂死线程或整行读入导致 OOM。
+    """
+    entries = []
+    truncated = False
+    if not tmp_dir:
+        return entries, truncated
+    path = os.path.join(tmp_dir, "_flow_trace.jsonl")
+    fd = None
+    try:
+        try:
+            lst = os.lstat(path)
+        except OSError:
+            return entries, truncated
+        if stat.S_ISLNK(lst.st_mode) or not stat.S_ISREG(lst.st_mode):
+            return entries, truncated
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
+        try:
+            fd = os.open(path, flags)
+        except OSError:
+            return entries, truncated
+        fst = os.fstat(fd)
+        if not stat.S_ISREG(fst.st_mode):
+            return entries, truncated
+        if fst.st_size > _MAX_TRACE_BYTES:
+            truncated = True
+        chunks = []
+        remaining = _MAX_TRACE_BYTES
+        while remaining > 0:
+            try:
+                chunk = os.read(fd, min(65536, remaining))
+            except (BlockingIOError, InterruptedError):
+                break
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        if remaining <= 0:
+            try:
+                if os.read(fd, 1):
+                    truncated = True
+            except OSError:
+                pass
+        data = b"".join(chunks).decode("utf-8", "replace")
+        for raw in data.splitlines():
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                obj = json.loads(raw)
+            except Exception:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            ev = obj.get("e")
+            if ev == "trunc":
+                truncated = True
+                continue
+            if ev not in ("line", "call", "return"):
+                continue
+            try:
+                entry = {
+                    "e": ev,
+                    "l": int(obj.get("l") or 0),
+                    "f": str(obj.get("f") or "<module>")[:60],
+                    "d": int(obj.get("d") or 0),
+                }
+            except Exception:
+                continue
+            v = obj.get("v")
+            if isinstance(v, dict):
+                snap = {}
+                for k, val in list(v.items())[:12]:
+                    if isinstance(k, str) and not k.startswith("__"):
+                        snap[k[:30]] = str(val)[:80]
+                entry["v"] = snap
+            entries.append(entry)
+            if len(entries) >= 2000:
+                truncated = True
+                break
+    except OSError:
+        pass
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+    return entries, truncated
+
+
+def _attach_flow_trace(out, tmp_dir, trace):
+    if trace:
+        entries, truncated = _load_flow_trace(tmp_dir)
+        out["trace"] = entries
+        out["trace_truncated"] = truncated
+    return out
+
+
 def run_code_sandbox(
     code: str,
     stdin_text: str = "",
     timeout: int = 10,
     prefix: str = "sandbox_",
+    trace: bool = False,
 ) -> dict:
     """在隔离环境中执行 Python 代码。
 
@@ -882,9 +991,11 @@ def run_code_sandbox(
         stdin_text: 标准输入
         timeout: 执行超时（秒）
         prefix: 临时文件前缀
+        trace: 是否采集逐行执行轨迹（流程图回放用；默认关闭，不影响普通运行）
 
     Returns:
         {"stdout": str, "stderr": str, "returncode": int, "timed_out": bool}
+        trace=True 时额外包含 "trace": list 与 "trace_truncated": bool
     """
     tmp_dir = None
     tmp_path = None
@@ -921,12 +1032,12 @@ def run_code_sandbox(
             "建议容器沙箱（SANDBOX_URL）或检查部署权限与 deploy/sandbox_acct.txt")
     # 最后防线：stdin 超限直接拒绝（路由层已校验，此处兜底容器/worker 直连场景）
     if stdin_text and len(stdin_text) > _SANDBOX_STDIN_LIMIT_CHARS:
-        return {
+        return _attach_flow_trace({
             "stdout": "",
             "stderr": f"标准输入过长（上限 {_SANDBOX_STDIN_LIMIT_CHARS} 字符）",
             "returncode": -1,
             "timed_out": False,
-        }
+        }, None, trace)
     # 监控：沙箱执行次数
     try:
         from metrics import inc as _metrics_inc
@@ -989,8 +1100,143 @@ def run_code_sandbox(
         # 执行前单独注入文件头，失败降级 Popen 前恢复原文件（见下方账户分支）。
         # 否则账户执行失败降级后，子进程仍把输出写向 tmp 下 stdout.txt
         # （随 tmp_dir 清理而丢失），Popen 管道恒空、学生结果静默丢失。
+        # ── 流程图运行轨迹（仅在 trace=True 时注入，普通运行 preamble 完全不变）──
+        _trace_head = ""
+        _exec_default = (
+            "# --- 学生代码隔离执行：独立全局命名空间，仅暴露 __builtins__/__name__/__file__ ---\n"
+            "_sandbox_globals = {'__builtins__': __builtins__, '__name__': '__main__', '__file__': __file__}\n"
+            "try:\n"
+            "    exec(compile(" + repr(code) + ", '<student-code>', 'exec'), _sandbox_globals, _sandbox_globals)\n"
+            "except SystemExit:\n"
+            "    pass\n"
+            "del _sandbox_globals\n"
+        )
+        _exec_block = _exec_default
+        if trace:
+            _trace_path = os.path.join(tmp_dir, "_flow_trace.jsonl")
+            _trace_head = (
+                "# --- flow trace collector (only when requested) ---\n"
+                "import sys as _sft_sys, json as _sft_json\n"
+                "def _sft_make_collector(_path):\n"
+                "    import sys, json\n"
+                "    from itertools import islice\n"
+                "    fp = open(_path, 'w', encoding='utf-8', errors='replace', buffering=1)\n"
+                "    st = {'n': 0, 'truncated': False, 'max': 800, 'chars': 0, 'max_chars': 600000}\n"
+                "    def _safe(v, d=0):\n"
+                "        try:\n"
+                "            if v is None or isinstance(v, (bool, int, float)):\n"
+                "                r = repr(v)\n"
+                "            elif isinstance(v, str):\n"
+                "                r = repr(v[:80]) if len(v) > 80 else repr(v)\n"
+                "            elif isinstance(v, (bytes, bytearray)):\n"
+                "                r = repr(v[:60]) if len(v) > 60 else repr(v)\n"
+                "            elif d >= 2:\n"
+                "                return '{…}' if isinstance(v, dict) else '[…]' if isinstance(v, (list, tuple, set, frozenset)) else '<' + type(v).__name__ + '>'\n"
+                "            elif isinstance(v, (list, tuple)):\n"
+                "                r = '[' + ', '.join(_safe(x, d + 1) for x in islice(v, 10)) + (', …' if len(v) > 10 else '') + ']'\n"
+                "            elif isinstance(v, dict):\n"
+                "                items = list(islice(v.items(), 8))\n"
+                "                r = '{' + ', '.join(_safe(k, d + 1) + ': ' + _safe(x, d + 1) for k, x in items) + (', …' if len(v) > 8 else '') + '}'\n"
+                "            elif isinstance(v, (set, frozenset)):\n"
+                "                r = '{' + ', '.join(_safe(x, d + 1) for x in islice(v, 8)) + (', …' if len(v) > 8 else '') + '}'\n"
+                "            else:\n"
+                "                r = '<' + type(v).__name__ + '>'\n"
+                "            return r if len(r) <= 80 else r[:79] + '…'\n"
+                "        except Exception:\n"
+                "            return '<值>'\n"
+                "    def _snap(frame):\n"
+                "        out = {}\n"
+                "        try:\n"
+                "            items = list(islice(frame.f_locals.items(), 40))\n"
+                "        except Exception:\n"
+                "            return out\n"
+                "        for k, v in items:\n"
+                "            if len(out) >= 12:\n"
+                "                break\n"
+                "            if not isinstance(k, str) or k.startswith('__'):\n"
+                "                continue\n"
+                "            out[k[:30]] = _safe(v)\n"
+                "        return out\n"
+                "    def _emit(obj):\n"
+                "        try:\n"
+                "            line = json.dumps(obj, ensure_ascii=False) + '\\n'\n"
+                "            if st['chars'] + len(line) > st['max_chars']:\n"
+                "                st['truncated'] = True\n"
+                "                try: fp.write('{\"e\":\"trunc\"}\\n')\n"
+                "                except Exception: pass\n"
+                "                sys.settrace(None)\n"
+                "                return False\n"
+                "            fp.write(line)\n"
+                "            st['chars'] += len(line)\n"
+                "            return True\n"
+                "        except Exception:\n"
+                "            return False\n"
+                "    def _depth(frame):\n"
+                "        d = 0\n"
+                "        fb = frame.f_back\n"
+                "        while fb is not None and fb.f_code.co_filename == '<student-code>':\n"
+                "            d += 1\n"
+                "            fb = fb.f_back\n"
+                "        return d\n"
+                "    def _trace(frame, event, arg):\n"
+                "        if frame.f_code.co_filename != '<student-code>':\n"
+                "            return None\n"
+                "        if st['n'] >= st['max'] or st['truncated']:\n"
+                "            if not st['truncated']:\n"
+                "                st['truncated'] = True\n"
+                "                try: fp.write('{\"e\":\"trunc\"}\\n')\n"
+                "                except Exception: pass\n"
+                "            sys.settrace(None)\n"
+                "            return None\n"
+                "        try:\n"
+                "            if event == 'call':\n"
+                "                if frame.f_code.co_name != '<module>':\n"
+                "                    st['n'] += 1\n"
+                "                    if not _emit({'e': 'call', 'l': frame.f_lineno, 'f': frame.f_code.co_name[:60], 'd': _depth(frame)}):\n"
+                "                        return None\n"
+                "                return _trace\n"
+                "            if event == 'line':\n"
+                "                st['n'] += 1\n"
+                "                if not _emit({'e': 'line', 'l': frame.f_lineno, 'f': frame.f_code.co_name[:60], 'd': _depth(frame), 'v': _snap(frame)}):\n"
+                "                    return None\n"
+                "                return _trace\n"
+                "            if event == 'return':\n"
+                "                if frame.f_code.co_name != '<module>':\n"
+                "                    st['n'] += 1\n"
+                "                    if not _emit({'e': 'return', 'l': frame.f_lineno, 'f': frame.f_code.co_name[:60], 'd': _depth(frame)}):\n"
+                "                        return None\n"
+                "                return _trace\n"
+                "        except Exception:\n"
+                "            pass\n"
+                "        return _trace\n"
+                "    def _run(_code):\n"
+                "        _main = sys.modules.get('__main__')\n"
+                "        if _main is not None:\n"
+                "            for _k in [k for k in list(vars(_main)) if k.startswith('_sft_')]:\n"
+                "                vars(_main).pop(_k, None)\n"
+                "        _globals = {'__builtins__': __builtins__, '__name__': '__main__', '__file__': __file__}\n"
+                "        sys.settrace(_trace)\n"
+                "        try:\n"
+                "            exec(compile(_code, '<student-code>', 'exec'), _globals, _globals)\n"
+                "        except SystemExit:\n"
+                "            pass\n"
+                "        finally:\n"
+                "            sys.settrace(None)\n"
+                "            try: fp.close()\n"
+                "            except Exception: pass\n"
+                "    return _run\n"
+                f"_sft_runner = _sft_make_collector({_trace_path!r})\n"
+                "del _sft_make_collector\n"
+                "# --- end flow trace head ---\n"
+            )
+            _exec_block = (
+                "# --- 学生代码隔离执行（带运行轨迹采集）---\n"
+                "_sft_runner(" + repr(code) + ")\n"
+            )
+
         _preamble = (
             _exec_hide
+            + _trace_head
             + "# --- sandbox preamble: GUI compatibility layer ---\n"
             "# 1) matplotlib 延迟加载：只有学生真的 import 时才加载，\n"
             "#    避免每次运行都付 matplotlib/numpy 约 2 秒的启动开销\n"
@@ -1076,7 +1322,7 @@ def run_code_sandbox(
             "# 4) 命令执行防护：禁用 shell / 进程派生\n"
             "def _sandbox_blocked_exec(*args, **kwargs):\n"
             "    raise PermissionError('沙箱禁止执行系统命令 / 派生进程')\n"
-            "for _fn in ('system','popen','execv','execve','execvp','execvpe','execl','execle','execlp','execlpe','spawnv','spawnve','spawnl','spawnle','spawnlp','spawnlpe','posix_spawn','posix_spawnp','fork','forkpty','startfile','_popen'):\n"
+            "for _fn in ('system','popen','execv','execve','execvp','execvpe','execl','execle','execlp','execlpe','spawnv','spawnve','spawnl','spawnle','spawnlp','spawnlpe','posix_spawn','posix_spawnp','fork','forkpty','mkfifo','mknod','startfile','_popen'):\n"
             "    if hasattr(_os2, _fn):\n"
             "        try: setattr(_os2, _fn, _sandbox_blocked_exec)\n"
             "        except Exception: pass\n"
@@ -1320,14 +1566,8 @@ def run_code_sandbox(
             "for _n in _sandbox_purge_names:\n"
             "    globals().pop(_n, None)\n"
             "del _n, _sandbox_purge_names\n"
-            "# --- 学生代码隔离执行：独立全局命名空间，仅暴露 __builtins__/__name__/__file__ ---\n"
-            "_sandbox_globals = {'__builtins__': __builtins__, '__name__': '__main__', '__file__': __file__}\n"
-            "try:\n"
-            "    exec(compile(" + repr(code) + ", '<student-code>', 'exec'), _sandbox_globals, _sandbox_globals)\n"
-            "except SystemExit:\n"
-            "    pass\n"
-            "del _sandbox_globals\n"
-            "# --- end preamble ---\n"
+            + _exec_block
+            + "# --- end preamble ---\n"
         )
 
         with open(tmp_path, "w", encoding="utf-8") as f:
@@ -1358,12 +1598,12 @@ def run_code_sandbox(
                     stdout = stdout[:_OUTPUT_LIMIT_CHARS] + "\n...（输出过长已截断）"
                 if len(stderr) > _OUTPUT_LIMIT_CHARS:
                     stderr = stderr[:_OUTPUT_LIMIT_CHARS] + "\n...（输出过长已截断）"
-                return {
+                return _attach_flow_trace({
                     "stdout": stdout,
                     "stderr": stderr,
                     "returncode": returncode,
                     "timed_out": timed_out,
-                }
+                }, tmp_dir, trace)
             except Exception as _e:
                 _sandbox_logger().warning("账户沙箱执行失败，降级为进程内沙箱: %s", _e)
             finally:
@@ -1527,21 +1767,21 @@ def run_code_sandbox(
         if _stderr_trunc[0]:
             stderr = stderr + "\n...（输出过长已截断）"
 
-        return {
+        return _attach_flow_trace({
             "stdout": stdout,
             "stderr": stderr,
             "returncode": returncode,
             "timed_out": timed_out,
-        }
+        }, tmp_dir, trace)
     except Exception as e:
         # 终审修复（P2-01）：异常详情（含路径等内部信息）只记日志，不回显给学生
         _sandbox_logger().error("沙箱执行异常（prefix=%s）：%r", prefix, e, exc_info=True)
-        return {
+        return _attach_flow_trace({
             "stdout": "",
             "stderr": "沙箱执行异常，请重试",
             "returncode": -1,
             "timed_out": False,
-        }
+        }, None, trace)
     finally:
         if tmp_path and os.path.exists(tmp_path):
             try:
@@ -1571,7 +1811,7 @@ def _set_resource_limits_factory(timeout: int):
     return _apply
 
 
-def run_code_isolated(code: str, stdin_text: str = "", timeout: int = 10, prefix: str = "sandbox_") -> dict:
+def run_code_isolated(code: str, stdin_text: str = "", timeout: int = 10, prefix: str = "sandbox_", trace: bool = False) -> dict:
     """沙箱统一入口（V4.4.6）：优先容器隔离执行，否则本地子进程沙箱。
 
     容器模式（SANDBOX_URL 配置时，Docker Compose 部署默认开启）：
@@ -1587,15 +1827,15 @@ def run_code_isolated(code: str, stdin_text: str = "", timeout: int = 10, prefix
     from config import settings
     # 容器模式同样先行校验 stdin（worker /run 也会拒绝，此处提前失败免网络往返）
     if stdin_text and len(stdin_text) > _SANDBOX_STDIN_LIMIT_CHARS:
-        return {
+        return _attach_flow_trace({
             "stdout": "",
             "stderr": f"标准输入过长（上限 {_SANDBOX_STDIN_LIMIT_CHARS} 字符）",
             "returncode": -1,
             "timed_out": False,
-        }
+        }, None, trace)
     url = (getattr(settings, "SANDBOX_URL", "") or "").strip()
     if not url:
-        return run_code_sandbox(code, stdin_text=stdin_text, timeout=timeout, prefix=prefix)
+        return run_code_sandbox(code, stdin_text=stdin_text, timeout=timeout, prefix=prefix, trace=trace)
 
     # ── 容器模式：转发到沙箱 worker 服务 ──
     try:
@@ -1604,34 +1844,81 @@ def run_code_isolated(code: str, stdin_text: str = "", timeout: int = 10, prefix
         headers = {"X-Sandbox-Auth": auth} if auth else {}
         resp = httpx.post(
             url.rstrip("/") + "/run",
-            json={"code": code, "stdin": stdin_text, "timeout": timeout},
+            json={"code": code, "stdin": stdin_text, "timeout": timeout, "trace": bool(trace)},
             headers=headers,
             timeout=timeout + 5,
         )
         if resp.status_code == 200:
             data = resp.json()
-            return {
+            out = {
                 "stdout": data.get("stdout", ""),
                 "stderr": data.get("stderr", ""),
                 "returncode": int(data.get("returncode", -1)),
                 "timed_out": bool(data.get("timed_out", False)),
             }
+            if trace:
+                tr = data.get("trace")
+                out["trace"] = tr if isinstance(tr, list) else []
+                out["trace_truncated"] = bool(data.get("trace_truncated", False))
+            return out
         # 终审四批（P3）：错误详情（响应体可能含内部路径/服务内部信息）仅落日志，
         # 不再原样回显给学生（stderr 直接展示在代码运行面板上）。
         _sandbox_logger().warning("沙箱服务错误（HTTP %s）：%s", resp.status_code, resp.text[:500])
-        return {
+        return _attach_flow_trace({
             "stdout": "",
             "stderr": f"沙箱服务错误（HTTP {resp.status_code}），请联系管理员查看服务日志",
             "returncode": -1,
             "timed_out": False,
-        }
+        }, None, trace)
     except Exception as e:
         # 终审四批（P3）：异常消息（含内部 URL/路径/堆栈详情）仅落日志，学生端
         # 只看到泛化提示——此前 type(e).__name__: e 会把内部网络地址直接展示。
         _sandbox_logger().warning("沙箱服务调用异常：%s", e)
-        return {
+        return _attach_flow_trace({
             "stdout": "",
             "stderr": "沙箱服务不可用，请稍后重试或联系管理员",
             "returncode": -1,
             "timed_out": False,
-        }
+        }, None, trace)
+
+# ── 单学生沙箱并发占位（V6.3 安全审查）──
+# 单学生 20 次/分钟限流只限制频率、不限制同时运行数量；恶意学生可并发
+# 启动大量重内存/死循环进程打满全局线程池与内存。这里在路由层配合
+# try_enter_sandbox/leave_sandbox 给单个学生设置并发上限（默认 2，
+# 可通过 SANDBOX_PER_STUDENT_CONCURRENT 调整，范围 1~16）。
+_SANDBOX_ACTIVE: dict = {}
+_SANDBOX_ACTIVE_LOCK = threading.Lock()
+
+
+def _sandbox_per_student_limit() -> int:
+    try:
+        n = int(os.environ.get("SANDBOX_PER_STUDENT_CONCURRENT", "2") or 2)
+    except Exception:
+        n = 2
+    return max(1, min(n, 16))
+
+
+def try_enter_sandbox(student_id: str, limit: int | None = None) -> bool:
+    """尝试占用该学生的一个沙箱并发名额；超限返回 False。"""
+    if not student_id:
+        return True
+    lim = limit if limit is not None else _sandbox_per_student_limit()
+    with _SANDBOX_ACTIVE_LOCK:
+        n = _SANDBOX_ACTIVE.get(student_id, 0)
+        if n >= lim:
+            return False
+        _SANDBOX_ACTIVE[student_id] = n + 1
+        return True
+
+
+def leave_sandbox(student_id: str) -> None:
+    """释放该学生的沙箱并发名额（幂等，不会出现负数）。"""
+    if not student_id:
+        return
+    with _SANDBOX_ACTIVE_LOCK:
+        n = _SANDBOX_ACTIVE.get(student_id, 0) - 1
+        if n <= 0:
+            _SANDBOX_ACTIVE.pop(student_id, None)
+        else:
+            _SANDBOX_ACTIVE[student_id] = n
+

@@ -371,3 +371,10 @@ table tr:hover td { background: #fafbff; }
   .bubble .body { max-width: 88%; }
   .welcome-suggestions { grid-template-columns: 1fr; }
 }
+
+/* V6.4 题库页面：窄屏（平板/小窗）纵向堆叠，避免右栏被固定 350px 侧栏挤到不可用 */
+@media (max-width: 900px) {
+  #pb-layout { flex-direction: column !important; height: auto !important; }
+  #pb-side { width: 100% !important; max-height: 46vh; border-right: none !important; border-bottom: 1px solid #e5e7eb; padding-right: 0 !important; padding-bottom: 10px; }
+  #pb-detail { width: 100%; }
+}

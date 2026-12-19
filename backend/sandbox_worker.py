@@ -32,6 +32,11 @@ app = FastAPI(title="Sandbox Worker", version="1.0.0", docs_url=None, redoc_url=
 # 并发子进程上限：沙箱执行是资源大户，超出排队等待（后端路由层另有
 # 20 次/分钟/学生的限流，此处防容器内进程数量失控）。
 _SANDBOX_SEM = threading.BoundedSemaphore(2)
+# V6.3 审查：排队也必须限长，否则 run_in_executor 无界队列会在课堂并发时
+# 堆积任务，前端 httpx timeout 超时后积压任务仍继续消耗 CPU。
+_MAX_INFLIGHT = max(2, min(int(os.environ.get("SANDBOX_MAX_INFLIGHT", "10") or 10), 64))
+_INFLIGHT = 0
+_INFLIGHT_LOCK = threading.Lock()
 
 # 请求体大小上限（终审修复）：与后端 routers/proxy_common._read_body_limited
 # 默认值一致。沙箱容器资源受限，超大 JSON 直连调用可打爆容器内存。
@@ -104,13 +109,26 @@ async def run_code(request: Request, x_sandbox_auth: Optional[str] = Header(defa
         timeout = max(1, min(int(payload.get("timeout") or 10), 30))
     except (TypeError, ValueError):
         timeout = 10
+    trace = payload.get("trace") is True
 
     # 在独立线程中执行（run_code_sandbox 是同步阻塞调用），信号量控制并发进程数
+    global _INFLIGHT
+    with _INFLIGHT_LOCK:
+        if _INFLIGHT >= _MAX_INFLIGHT:
+            raise HTTPException(429, "沙箱繁忙，请稍后重试")
+        _INFLIGHT += 1
     loop = asyncio.get_running_loop()
 
     def _run() -> dict:
-        with _SANDBOX_SEM:
-            return run_code_sandbox(code, stdin_text=stdin_text, timeout=timeout, prefix="sandbox_")
+        global _INFLIGHT
+        try:
+            with _SANDBOX_SEM:
+                return run_code_sandbox(
+                    code, stdin_text=stdin_text, timeout=timeout, prefix="sandbox_", trace=trace
+                )
+        finally:
+            with _INFLIGHT_LOCK:
+                _INFLIGHT = max(0, _INFLIGHT - 1)
 
     return await loop.run_in_executor(None, _run)
 
