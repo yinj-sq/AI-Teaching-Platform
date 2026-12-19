@@ -83,7 +83,9 @@ STAGE="$(mktemp -d /tmp/aitp-build.XXXXXX)"
 trap 'if [ -z "$STAGING_DIR" ]; then rm -rf "$STAGE"; fi' EXIT
 if [ -n "$STAGING_DIR" ]; then
   rm -rf "$STAGING_DIR"; mkdir -p "$STAGING_DIR"
-  STAGE="$STAGING_DIR"
+  # 必须转绝对路径：rpmbuild 的 --define _topdir 传相对路径时会按
+  # 根目录解析（error: File not found: /staging-xxx/...，CI 实测事故）
+  STAGE="$(cd "$STAGING_DIR" && pwd)"
 fi
 # 校验组装目录支持 POSIX 权限：Windows 挂载盘（DrvFS 等）chmod 无效、目录恒 777，
 # 会把 777 权限打进安装包（dpkg-deb 也会直接拒绝 control 目录）。

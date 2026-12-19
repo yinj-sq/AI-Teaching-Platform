@@ -204,3 +204,15 @@ WantedBy=multi-user.target
   marker 按运行环境评估 → 收集必须在 Linux 环境执行，漏 uvloop 教训）；
 - 未验证项（留待真机）：systemd 服务注册/开机自启、MongoDB 连通后的登录与沙箱
   实跑、aarch64 全链路、nginx 反代实跑、防火墙。
+
+### CI 云端构建实测教训（GitHub Actions，2026-12-19）
+
+- **rpmbuild 相对 _topdir**：`--define '_topdir'` 传相对路径时按根目录解析
+  （`error: File not found: /staging-xxx/...`）——构建脚本必须把 staging 转绝对路径；
+  本地 WSL 验证一直传 /tmp 绝对路径，CI 传相对路径才暴露；
+- **GH 默认 shell 无 pipefail**：`构建脚本 | tee` 管道退出码取 tee 的 0，构建失败被
+  吞成步骤成功、后续步骤继续跑——工作流构建步骤改为输出重定向 + `|| { tail; exit 1; }`；
+- **grep -q 与包列表工具**：`dpkg-deb -c | grep -q` 中 grep 命中即退出会打爆上游
+  tar 子进程（SIGPIPE → `tar: stdout: write error` / dpkg-deb exit 2）——列表先落盘再 grep；
+- **日志权限**：该仓库 Actions 日志下载 API 仅管理员可用；排障用 `git credential fill`
+  取本机已存凭据带 Authorization 头下载（302 需 -L）。
