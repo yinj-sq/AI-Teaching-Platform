@@ -145,7 +145,10 @@ elif [ "$SKIP_WHEELS" = "1" ]; then
   echo "    （--skip-wheels-download：跳过，产物为结构验证用）"
 else
   command -v python3 >/dev/null 2>&1 || { echo "!! 需要 python3+pip（收集 wheel 用）" >&2; exit 1; }
+  # 主源默认清华镜像（国内网络）；--extra-index-url 挂官方 PyPI 兜底——
+  # GitHub Actions 美国机房访问清华可能超时/被限流，失败时逐包回落到官方源
   PIP_INDEX="${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+  PIP_EXTRA_INDEX="${PIP_EXTRA_INDEX_URL:-https://pypi.org/simple}"
   PLAT_ARGS=()
   for p in "${PLATFORMS[@]}"; do PLAT_ARGS+=(--platform "$p"); done
   for abi_py in "cp311:3.11" "cp312:3.12"; do
@@ -153,7 +156,8 @@ else
     python3 -m pip download -r "$PAYLOAD/backend/requirements-linux.txt" \
       --only-binary=:all: "${PLAT_ARGS[@]}" \
       --python-version "$py" --implementation cp --abi "$abi" \
-      -i "$PIP_INDEX" -d "$PAYLOAD/wheels"
+      -i "$PIP_INDEX" --extra-index-url "$PIP_EXTRA_INDEX" \
+      -d "$PAYLOAD/wheels"
   done
   # 关键 wheel 在列校验（防 pip 平台匹配语义回归，见方案文档第五章实测教训）
   for kw in tiktoken pandas numpy uvloop; do
@@ -238,10 +242,19 @@ if [ "$DO_RPM" = "1" ]; then
   echo "==> [7/8] 打包 rpm（$RPM_ARCH）"
   if ! command -v rpmbuild >/dev/null 2>&1; then
     if command -v apt-get >/dev/null 2>&1 && [ "$(id -u)" = "0" ]; then
-      apt-get install -y -qq rpm >/dev/null 2>&1 || { echo "!! 安装 rpm 工具失败（apt-get install rpm）" >&2; exit 1; }
+      apt-get update -qq >/dev/null 2>&1 || true
+      apt-get install -y -qq rpm >/dev/null 2>&1 || { echo "!! 安装 rpm 工具失败（apt-get update && apt-get install rpm）" >&2; exit 1; }
     else
       echo "!! 需要 rpmbuild（ubuntu：sudo apt-get install rpm；或加 --no-rpm 跳过）" >&2; exit 1
     fi
+  fi
+  # rpmbuild 不能跨架构 --target（x86_64 主机打 aarch64 会报
+  # "No compatible architectures found for build"）——aarch64 包请在
+  # aarch64 主机/原生 arm64 runner 上构建（GitHub Actions 已配置）
+  if [ "$(uname -m)" != "$ARCH" ] && [ "$(uname -m)" != "${ARCH//_/-}" ]; then
+    echo "!! 本机架构 $(uname -m) 无法构建 $ARCH 的 rpm（rpmbuild 不支持跨架构）。" >&2
+    echo "   请改用 $ARCH 主机构建，或 GitHub Actions（aarch64 job 已用原生 arm64 runner）。" >&2
+    exit 1
   fi
   rm -rf "$RPM_ROOT"; mkdir -p "$RPM_ROOT"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
   BR="$RPM_ROOT/BUILDROOT/${PKG_NAME}-${VER}-1.${RPM_ARCH}"
