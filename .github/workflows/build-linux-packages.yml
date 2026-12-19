@@ -48,17 +48,30 @@ jobs:
         env:
           VERSION_INPUT: ${{ github.event.inputs.version }}
           # GitHub 美国机房访问清华镜像可能超时/被限流；构建脚本内置官方
-          # PyPI extra-index 兜底。如需整体切换源，在 workflow_dispatch 时
-          # 无法传参，可直接改本默认值或让脚本回退。
+          # PyPI extra-index 兜底。
           PIP_INDEX_URL: ${{ vars.PIP_INDEX_URL || 'https://pypi.tuna.tsinghua.edu.cn/simple' }}
         run: |
           VER_FLAG=""
           [ -n "${VERSION_INPUT:-}" ] && VER_FLAG="--version ${VERSION_INPUT}"
-          bash pack/linux/build-linux-package.sh \
+          bash -x pack/linux/build-linux-package.sh \
             --arch ${{ matrix.arch }} \
             --out dist \
             --staging staging-${{ matrix.arch }} \
-            $VER_FLAG
+            $VER_FLAG 2>&1 | tee build.log
+
+      - name: 构建失败诊断摘要
+        if: failure()
+        run: |
+          {
+            echo "## 构建诊断（${{ matrix.arch }}）"
+            echo '```'
+            echo "uname: $(uname -m) / $(uname -s -r)"
+            echo "python: $(python3 -V 2>&1) / $(python3 -m pip -V 2>&1 | head -1)"
+            echo "cwd: $(pwd)"
+            echo "--- build.log 尾部 ---"
+            tail -80 build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: wheel 完整性校验（manylinux_2_28 容器离线 dry-run）
         run: |
