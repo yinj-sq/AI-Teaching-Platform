@@ -1,0 +1,77 @@
+name: build-linux-packages
+
+# 信创 Linux 安装包双架构构建（通用离线包 + 原生 deb/rpm）
+# 说明：
+#   - wheel 收集在 ubuntu runner（Linux 环境）上执行——environment marker 按
+#     运行环境评估，Windows 上收集会漏 Linux-only 依赖（uvloop 教训）；
+#   - pip 对 --platform 按字面标签匹配（无 manylinux 向下展开），须多 platform
+#     并集（详见 docs/信创_LINUX安装包方案.md 第五章实测教训）；
+#   - aarch64 产物通过 pip 交叉收集 wheel + 元数据打包，无需 arm64 runner/QEMU；
+#     完整性以 x86_64 manylinux 容器离线 dry-run 校验，aarch64 由真机验收兜底。
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（留空 = 读取 pack/setup.nsi 的 PRODUCT_VERSION）'
+        required: false
+        default: ''
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    name: 构建 ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 构建安装包
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+        run: |
+          VER_FLAG=""
+          [ -n "${VERSION_INPUT:-}" ] && VER_FLAG="--version ${VERSION_INPUT}"
+          bash pack/linux/build-linux-package.sh \
+            --arch ${{ matrix.arch }} \
+            --out dist \
+            --staging staging-${{ matrix.arch }} \
+            $VER_FLAG
+
+      - name: wheel 完整性校验（manylinux_2_28 容器离线 dry-run）
+        if: matrix.arch == 'x86_64'
+        run: |
+          docker run --rm -v "$PWD/staging-x86_64/payload:/p" \
+            quay.io/pypa/manylinux_2_28_x86_64 bash -c '
+              /opt/python/cp311-cp311/bin/python -m venv /tmp/v \
+              && /tmp/v/bin/pip install --no-index --find-links /p/wheels \
+                 --dry-run -r /p/backend/requirements-linux.txt'
+
+      - name: 产物结构自检
+        run: |
+          tar -tzf dist/*.tar.gz | grep -q 'payload/backend/main.py'
+          tar -tzf dist/*.tar.gz | grep -q 'payload/wheels/tiktoken'
+          tar -tzf dist/*.tar.gz | grep -qE 'payload/LICENSE|payload/VERSION'
+          dpkg-deb -c dist/*.deb | grep -q '/usr/lib/ai-teaching-platform/install.sh'
+          rpm -qlp dist/*.rpm | grep -q '/usr/lib/ai-teaching-platform/install.sh'
+          echo "结构自检通过"
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-teaching-platform-${{ matrix.arch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/SHA256SUMS-${{ matrix.arch }}
+          if-no-files-found: error

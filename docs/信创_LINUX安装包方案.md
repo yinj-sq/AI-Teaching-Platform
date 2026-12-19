@@ -182,7 +182,11 @@ WantedBy=multi-user.target
 ## 九、实施顺序（预估工作量）
 
 1. **代码侧**（0.5~1 天）：`deploy/linux/` 三件套（install.sh、unit、模板）+ `setup.sh --offline`；—— **✅ 已完成（2026-12-19）**
-2. **打包与 CI**（1~2 天）：组装脚本、deb/rpm 元数据、GitHub Actions、CI 冒烟跑通；—— ⏳ 待实施（GitHub 仓库 https://github.com/yinj-sq/AI-Teaching-Platform；当前 origin 仍指向 Gitee，推送前需加 remote）
+2. **打包与 CI**（1~2 天）：组装脚本、deb/rpm 元数据、GitHub Actions、CI 冒烟跑通；—— **✅ 已完成（2026-12-19，本地 WSL 全流程验证；GitHub Actions 云端构建待仓库推送后手动触发验证）**
+   - 交付：`pack/linux/build-linux-package.sh`（排除清单对齐 setup.nsi + 双 ABI wheels + 权限规范化 + 发布安全检查）、`pack/linux/deb/{control,postinst,prerm,postrm}`、`pack/linux/rpm/ai-teaching-platform.spec`、`pack/linux/README-安装说明.txt`、`.github/workflows/build-linux-packages.yml`、打包指南第八章；
+   - WSL 实测：tar.gz/deb/rpm 三产物构建成功（~260MB/个）；**deb 与 rpm 完整生命周期通过**（dpkg -i/rpm -ivh 安装 → 覆盖重装升级保留 SECRET_KEY → apt remove/rpm -e 卸载后 /opt 仅剩 data/、学生数据保留）；
+   - 过程中修复：① install.sh 安装时自复制到 `deploy/linux/`（deb postrm / rpm %postun 在包文件删除后执行卸载依赖该副本）；② dpkg-deb 拒绝 Windows 挂载盘 777 目录权限 → 构建脚本校验 staging 支持 POSIX 权限并统一规范化产物权限；
+   - GitHub 远程已接入（https://github.com/yinj-sq/AI-Teaching-Platform），master 已推送 Gitee + GitHub。
 3. **真机验收**（2~3 天，依赖用户提供麒麟/UOS 环境）：按第六章清单执行并修回归；
 4. **文档与交付**（0.5 天）：信创_DEPLOY.md 增补、打包指南更新、SHA256 记录、发布。
 

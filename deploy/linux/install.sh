@@ -504,11 +504,25 @@ do_install() {
   # docs：升级时整目录替换（旧版已移除的文档不残留，与 Windows 版口径一致）
   rm -rf "$INSTALL_DIR/docs"
   cp -a "$payload/docs" "$INSTALL_DIR/docs"
-  # deploy/linux/（systemd unit 等安装器文件）；deploy 其余内容（.env/凭据/备份/证书）保留
+  # deploy/linux/（systemd unit 等安装器文件）与 deploy/backup_mongodb.sh；
+  # deploy 其余内容（.env/凭据/备份/证书）保留
   rm -rf "$INSTALL_DIR/deploy/linux"
   if [ -d "$payload/linux" ]; then
     cp -a "$payload/linux" "$INSTALL_DIR/deploy/linux"
   fi
+  # 安装器自复制：deb postrm / rpm %postun 在包文件删除后才执行卸载，
+  # 必须依赖安装目录内的副本（/usr/lib 下的原文件届时已不存在）
+  if [ -f "${BASH_SOURCE[0]:-$0}" ]; then
+    cp -a "${BASH_SOURCE[0]:-$0}" "$INSTALL_DIR/deploy/linux/install.sh"
+    chmod 755 "$INSTALL_DIR/deploy/linux/install.sh"
+  fi
+  if [ -d "$payload/deploy" ]; then
+    cp -a "$payload/deploy/." "$INSTALL_DIR/deploy/"
+  fi
+  # 根级文件（LICENSE / README.md / setup.sh 等）
+  for f in LICENSE README.md setup.sh; do
+    [ -f "$payload/$f" ] && cp -a "$payload/$f" "$INSTALL_DIR/$f" || true
+  done
   # wheels：就地保存，供以后离线升级使用
   if [ -d "$payload/wheels" ]; then
     rm -rf "$INSTALL_DIR/wheels"

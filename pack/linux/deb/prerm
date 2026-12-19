@@ -1,0 +1,8 @@
+#!/bin/bash
+# prerm：升级/卸载前停止后端服务（完整卸载由 postrm 在文件删除后执行，
+# 避免 prerm 阶段删掉 deploy/.env 导致升级中断后配置丢失）
+set -u
+if command -v systemctl >/dev/null 2>&1 && [ -f /etc/systemd/system/ai-teaching-backend.service ]; then
+    systemctl stop ai-teaching-backend 2>/dev/null || true
+fi
+exit 0

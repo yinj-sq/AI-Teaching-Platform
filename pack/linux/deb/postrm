@@ -1,0 +1,15 @@
+#!/bin/bash
+# postrm：remove/purge 时执行完整卸载（保留 data/ 与备份，同 Windows 版语义）；
+# 升级场景（upgrade/failed-upgrade 等）不动数据——新版本的 postinst 会重装
+set -u
+case "$1" in
+  remove|purge)
+    if [ -x /opt/ai-teaching-platform/deploy/linux/install.sh ]; then
+        bash /opt/ai-teaching-platform/deploy/linux/install.sh --uninstall --yes || true
+    fi
+    ;;
+  upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+    :
+    ;;
+esac
+exit 0

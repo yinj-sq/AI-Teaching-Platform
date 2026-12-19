@@ -120,4 +120,26 @@ Windows 服务安装阶段运行 backend/provision_windows_sandbox.py 预置账�
 沙箱还依赖 venv 对应的基础 Python 安装读取/执行权限，不应只给 venv 授权。
 支持 /S 静默模式；从 Git Bash 调用时需防参数路径转换，建议用 Python subprocess
 按参数数组执行安装器。静默结果写入 logs/install-result.log。
+
+八、信创 Linux 安装包（V6.4.1 起）
+
+- 构建脚本：pack/linux/build-linux-package.sh（只能在 Linux 环境运行——wheel
+  收集的 environment marker 按运行环境评估，Windows 上收集会漏 Linux-only 依赖）。
+- 产物（每架构 x86_64 / aarch64）：
+    ai-teaching-platform-<版本>-<架构>.tar.gz  通用离线包
+    ai-teaching-platform_<版本>-1_<deb架构>.deb UOS（Debian 系）
+    ai-teaching-platform-<版本>-1.<架构>.rpm    麒麟 V10 / openEuler（RHEL 系）
+    SHA256SUMS-<架构>
+- 本地构建（任意 Linux / WSL）：
+    bash pack/linux/build-linux-package.sh --arch x86_64 --out dist
+  CI 构建：.github/workflows/build-linux-packages.yml（workflow_dispatch 手动或
+  v* tag 触发；ubuntu runner 双架构矩阵；x86_64 侧在 manylinux_2_28 容器做
+  离线 dry-run 完整性校验）。
+- 排除清单与 setup.nsi 对齐（差异仅 Linux 保留 requirements-linux.txt/setup.sh）；
+  产物严禁包含 .env、admin_credentials.txt、tests、1/、完整屏蔽词字典。
+- 原生包（deb/rpm）把 install.sh+payload 装到 /usr/lib/ai-teaching-platform，
+  postinst/%post 调用 install.sh 完成与 tar.gz 完全一致的安装；卸载保留
+  data/ 与备份（与 Windows 版语义一致）。
+- 安装器细节与已测行为见 docs/信创_DEPLOY.md 与 docs/信创_LINUX安装包方案.md
+  （含 pip 平台标签/双 ABI 收集两条实测教训，改动构建前必读）。
 ============================================================

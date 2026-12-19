@@ -1,0 +1,15 @@
+Package: ai-teaching-platform
+Version: @VERSION@
+Section: education
+Priority: optional
+Architecture: @ARCH@
+Depends: libgl1, libglib2.0-0
+Recommends: python3 (>= 3.11), nginx
+Suggests: mongodb-org-server
+Maintainer: YINJUN <188878477@qq.com>
+Homepage: https://github.com/yinj-sq/AI-Teaching-Platform
+Description: AI 教学平台（校园 AI 机房教学系统）
+ 浏览器即可用的 AI 机房教学平台：作业布置/批改/学情分析、AI 对话、
+ Python 编程练习、Notebook、图片视频生成。
+ 代码 Non-Commercial 授权（师生免费，商用联系权利人）；
+ 文档 CC BY-NC 4.0。

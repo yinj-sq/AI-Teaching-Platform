@@ -1,0 +1,11 @@
+#!/bin/bash
+# postinst：复用与通用离线包完全一致的安装流程（幂等：已装过自动走升级）
+set -u
+LIB="/usr/lib/ai-teaching-platform"
+if [ -x "$LIB/install.sh" ]; then
+    bash "$LIB/install.sh" --install-dir /opt/ai-teaching-platform
+else
+    echo "!! 安装器缺失：$LIB/install.sh" >&2
+    exit 1
+fi
+exit 0

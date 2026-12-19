@@ -68,3 +68,7 @@ frontend/**/*.gz
 
 # V4.0 历史备份目录（含 venv），不入库不打包
 1/
+
+# 信创 Linux 安装包构建产物（build-linux-package.sh / GitHub Actions 生成，不入库）
+dist/
+staging-*/
