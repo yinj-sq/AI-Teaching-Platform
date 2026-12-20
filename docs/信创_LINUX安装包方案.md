@@ -139,7 +139,9 @@ WantedBy=multi-user.target
   4. 打包：`tar -czf`；`dpkg-deb --build`；`rpmbuild`（apt 安装 rpm 工具链）；
   5. 校验：解包检查排除项（不得含 .env/密钥/tests/`1/`）、`sha256sum` 产出 `SHA256SUMS`；
   6. 冒烟：openEuler 官方镜像（`openeuler/openeuler:22.03`，x86_64）容器内 `install.sh --no-mongodb` 跑通 venv 创建 + 服务启动 + `/api/health` 200；aarch64 包在 CI 内做结构校验（真机验收兜底）；
-  7. 上传 artifact（两个 tar.gz + 两个 deb + 两个 rpm + SHA256SUMS）。
+  7. 上传 artifact（两个 tar.gz + 两个 deb + 两个 rpm + SHA256SUMS）；
+  8. `v*` 标签推送时自动创建/更新 GitHub Release 并上传全部安装包附件
+     （官方 `gh` CLI，不引第三方 action；重打标签时 `upload --clobber` 覆盖）。
 
 ## 六、真机验收清单（麒麟 V10 / 统信 UOS 虚拟机，x86_64 与 aarch64 各一轮）
 
