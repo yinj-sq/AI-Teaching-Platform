@@ -121,7 +121,7 @@ Section "!Main Program" SecMain
   ; 供测试作夹具，但不随安装包分发，避免误以为默认启用过滤。
   ; V6.1：排除根目录 1\（学校原始题库素材：doc 试卷 + 程序模板）——
   ; 运行时只需要 backend\assets\python_bank 的派生题库，原始素材不入安装包。
-  File /r /x venv /x deploy /x pack /x __pycache__ /x .git /x .claude /x .agents /x .gitignore /x node_modules /x "*.log" /x "*.pyc" /x "data" /x logs /x "docker-compose.yml" /x "docker-compose.https.yml" /x "Dockerfile" /x "Dockerfile.sandbox" /x "requirements-sandbox.txt" /x "setup.sh" /x ".dockerignore" /x ".pytest_cache" /x "nginx.conf" /x "nginx.https.conf" /x ".env" /x "tests" /x "requirements-linux.txt" /x ".gitattributes" /x "_ui_fixture.json" /x "_ui_result.json" /x "_ui_shots" /x "settings.json" /x "err.txt" /x "out.txt" /x "_check.js" /x "*.gz" /x "node_modules" /x "app.js.broken" /x "o.txt" /x "_chunk*.js" /x "_test.js" /x "test*.js" /x "屏蔽词字典.txt" /x "1" /x "_isolated_review_run.log" "..\*.*"
+  File /r /x venv /x deploy /x pack /x __pycache__ /x .git /x .claude /x .agents /x .gitignore /x node_modules /x "*.log" /x "*.pyc" /x "data" /x logs /x "docker-compose.yml" /x "docker-compose.https.yml" /x "Dockerfile" /x "Dockerfile.sandbox" /x "requirements-sandbox.txt" /x "setup.sh" /x ".dockerignore" /x ".pytest_cache" /x "nginx.conf" /x "nginx.https.conf" /x ".env" /x "tests" /x "requirements-linux.txt" /x ".gitattributes" /x "_ui_fixture.json" /x "_ui_result.json" /x "_ui_shots" /x "settings.json" /x "err.txt" /x "out.txt" /x "_check.js" /x "*.gz" /x "node_modules" /x "app.js.broken" /x "o.txt" /x "_chunk*.js" /x "_test.js" /x "test*.js" /x "屏蔽词字典.txt" /x "1" /x "_isolated_review_run.log" /x "dist" /x "staging-*" "..\*.*"
   
   File "LICENSE"
   File "nssm.exe"
