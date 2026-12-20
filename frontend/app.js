@@ -458,7 +458,7 @@ function loadJitViewer() {
   if (_jitViewerPromise) return _jitViewerPromise;
   _jitViewerPromise = new Promise((resolve) => {
     const s = document.createElement('script');
-    s.src = '/static/lib/jit-viewer.min.js?v=20261215e';
+    s.src = '/static/lib/jit-viewer.min.js?v=20261220a';
     s.onload = () => resolve();
     s.onerror = () => { window.__jitViewerFailed = true; resolve(); };
     document.head.appendChild(s);
@@ -624,9 +624,9 @@ function ensureCopyright() {
     el.id = 'app-copyright';
     el.className = 'app-copyright';
   }
-  // 终审九批：授权统一为 MIT（与根 LICENSE 一致）——原页脚"仅供个人学习
-  // 使用 · 商用请联系权利人"与根 LICENSE 的 MIT 协议冲突，已移除
-  el.textContent = `© 2026 YINJUN 版权所有 · 以 MIT 协议开源 · v${APP_VERSION}`;
+  // 2026-12-20 授权改版：代码 Non-Commercial / 文档 CC BY-NC 4.0
+  // （此前为 MIT；页脚文案与 LICENSE 同步，含权利人联系方式）
+  el.textContent = `© 2026 YINJUN 版权所有 · 师生免费 · 商用需授权（188878477@qq.com）· v${APP_VERSION}`;
   document.body.appendChild(el); // 移到 body 末尾，确保不被视图内容覆盖
 }
 

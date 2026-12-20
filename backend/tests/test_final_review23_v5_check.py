@@ -51,8 +51,8 @@ def test_version_strings_consistent():
     _check("NSIS 输出文件为 V6.4.1", 'OutFile "AI-Teaching-Platform-V6.4.1-Setup.exe"' in nsi)
     _check("NSIS 4 段版本约定注释存在（防误改回 4 段）", "切勿把 PRODUCT_VERSION 改成" in nsi)
     html = (PROJECT / "frontend" / "index.html").read_text(encoding="utf-8")
-    _check("静态资源戳 20261215e 全量（app.js + style.css）",
-           "app.js?v=20261215e" in html and "style.css?v=20261215e" in html)
+    _check("静态资源戳 20261220a 全量（app.js + style.css）",
+           "app.js?v=20261220a" in html and "style.css?v=20261220a" in html)
     bat = (PROJECT / "start.bat").read_bytes()
     _check("start.bat 标题 V6.4.1 且纯 ASCII",
            b"V6.4.1" in bat and all(b < 128 for b in bat))

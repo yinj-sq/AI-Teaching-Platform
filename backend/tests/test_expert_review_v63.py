@@ -260,7 +260,7 @@ def test_nssm_online_log_rotation_and_stamps():
         assert "AppRotateOnline 1" in text, rel
     assert (PROJECT / "pack/setup.nsi").read_bytes()[:3] == b"\xef\xbb\xbf"
     doc = (PROJECT / "docs/WINDOWS_DEPLOY.md").read_text(encoding="utf-8")
-    assert "20261215e" in doc and "20261017" not in doc
+    assert "20261220a" in doc and "20261017" not in doc
     appjs = (PROJECT / "frontend/app.js").read_text(encoding="utf-8")
     loader = (PROJECT / "frontend/lib/loader.js").read_text(encoding="utf-8")
     assert "20261017" not in appjs and "20261017" not in loader

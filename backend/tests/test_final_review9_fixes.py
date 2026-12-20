@@ -306,6 +306,13 @@ def test_license_unified_noncommercial():
     ok = "仅供个人学习使用" not in js and "仅供个人学习使用" not in html
     _check("前端页脚已移除个人学习/商用限制声明", ok)
     assert ok
+    # 2026-12-20 授权改版：页脚必须与 Non-Commercial 授权一致（此前为 MIT）
+    ok = "以 MIT 协议开源" not in js and "以 MIT 协议开源" not in html
+    _check("前端页脚已移除 MIT 字样", ok)
+    assert ok
+    ok = "师生免费" in js and "师生免费" in html and "188878477@qq.com" in js and "188878477@qq.com" in html
+    _check("前端页脚已同步 Non-Commercial 授权与联系方式", ok)
+    assert ok
     guide = _read("pack/打包指南.txt")
     ok = "Non-Commercial" in guide and "CC BY-NC 4.0" in guide
     _check("打包指南 LICENSE 描述已同步", ok)
