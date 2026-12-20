@@ -136,12 +136,15 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${{ github.ref_name }}"
+          REPO="${{ github.repository }}"
           # 避免文件名/目录层级差异：用 find 收集，不用通配符
           PKGS="$(find release-files -type f \
             \( -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name 'SHA256SUMS*' \) \
             | sort)"
           [ -n "$PKGS" ] || { echo "未找到安装包文件"; exit 1; }
-          gh release create "$TAG" --generate-notes \
+          # -R 显式指定仓库：本作业无 checkout，gh 不能依赖本地 .git 推断仓库
+          # （实测：failed to run git: not a git repository）
+          gh release create "$TAG" -R "$REPO" --generate-notes \
             --title "${TAG} 信创 Linux 安装包（tar.gz · deb · rpm 双架构）" || true
-          gh release upload "$TAG" $PKGS --clobber
+          gh release upload "$TAG" -R "$REPO" $PKGS --clobber
           echo "已发布到 Release：$TAG"
